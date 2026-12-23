@@ -210,9 +210,21 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--line); }
     th { color: var(--muted); font-size: 0.76rem; font-weight: 700; background: #f8fafc; position: sticky; top: 0; z-index: 2; }
-    tbody tr.stock-row { cursor: pointer; }
+    tbody tr.stock-row { cursor: pointer; transition: background-color 0.2s ease; }
     tbody tr.stock-row:hover { background: #f8fafc; }
     tbody tr.selected { background: var(--accent-bg); }
+
+    /* 주가 변동 깜빡임 애니메이션 */
+    @keyframes flashUp {
+      0% { background-color: #fecaca; }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background-color: #bfdbfe; }
+      100% { background-color: transparent; }
+    }
+    tbody tr.flash-up { animation: flashUp 1.8s ease-out; }
+    tbody tr.flash-down { animation: flashDown 1.8s ease-out; }
 
     .badge-change { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
     .badge-up { background: var(--up-bg); color: var(--up); }
@@ -249,6 +261,65 @@
     }
     .result-banner h2 { margin: 0 0 6px; font-size: 1.45rem; }
     .result-banner p { margin: 0; font-size: 0.92rem; opacity: 0.95; }
+
+    /* 라운드 전환 전체화면 오버레이 */
+    .round-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      overflow: hidden;
+    }
+    .round-overlay.active {
+      display: flex;
+      animation: fadeOverlay 2.6s ease forwards;
+    }
+    @keyframes fadeOverlay {
+      0% { opacity: 0; }
+      10% { opacity: 1; }
+      80% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    .round-banner-box {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #0f766e 100%);
+      color: #fff;
+      padding: 36px 56px;
+      border-radius: 28px;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      transform: scale(0.7);
+      animation: popBanner 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes popBanner {
+      0% { transform: scale(0.6) translateY(20px); opacity: 0; }
+      15% { transform: scale(1.06) translateY(0); opacity: 1; }
+      25% { transform: scale(1); opacity: 1; }
+      82% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(1.1) translateY(-10px); opacity: 0; }
+    }
+    .round-banner-icon { font-size: 3.2rem; margin-bottom: 6px; display: block; }
+    .round-banner-title { font-size: 2.6rem; font-weight: 900; letter-spacing: -0.5px; margin: 0; text-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+    .round-banner-sub { font-size: 1.1rem; font-weight: 600; margin: 8px 0 0; opacity: 0.95; }
+
+    /* 폭죽/색종이(Confetti) 파티클 */
+    .confetti-piece {
+      position: absolute;
+      top: -20px;
+      width: 10px;
+      height: 16px;
+      border-radius: 3px;
+      opacity: 0.9;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0.2; }
+    }
 
     .toast {
       position: fixed; bottom: 22px; right: 22px; background: #0f172a; color: #fff;
@@ -532,6 +603,16 @@
     </section>
   </main>
 
+  <!-- 라운드 전환 전체화면 오버레이 -->
+  <div class="round-overlay" id="roundOverlay">
+    <div id="confettiContainer"></div>
+    <div class="round-banner-box">
+      <span class="round-banner-icon" id="roundBannerIcon">🔔</span>
+      <h2 class="round-banner-title" id="roundBannerTitle">2라운드 시작!</h2>
+      <p class="round-banner-sub" id="roundBannerSub">새로운 뉴스와 주가가 반영되었습니다!</p>
+    </div>
+  </div>
+
   <!-- 교사 비밀번호 모달 -->
   <div class="modal-backdrop" id="pwModal">
     <div class="modal-card">
@@ -686,6 +767,8 @@
     let selectedStockId = "samsong";
     let teacherUnlocked = false;
     let lastShownResultRound = false;
+    let lastSeenRound = null;
+    let flashStockRows = false;
 
     const bgmEngine = {
       ctx: null, timerId: null, enabled: false, volume: 0.25, mood: "flat", theme: "auto", step: 0,
@@ -738,6 +821,13 @@
         this.playTone(440, 0.08, "sine", 1.0, true, 0);
         this.playTone(659.25, 0.12, "triangle", 1.2, true, 0.07);
       },
+      // 라운드 전환 전용 개장 벨 소리 (딩동댕!)
+      sfxRoundChange() {
+        this.ensureCtx();
+        this.playTone(523.25, 0.22, "triangle", 1.3, true, 0);
+        this.playTone(659.25, 0.22, "triangle", 1.3, true, 0.16);
+        this.playTone(783.99, 0.45, "sine", 1.4, true, 0.32);
+      },
       sfxFanfare() {
         this.ensureCtx();
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
@@ -780,6 +870,47 @@
       showToast._tid = setTimeout(() => t.classList.remove("show"), 2600);
     }
 
+    // 라운드 전환 전체화면 배너 + 색종이 폭죽 + 효과음
+    function triggerRoundEffect(roundNum, maxRounds) {
+      const isFinal = roundNum >= maxRounds;
+      $("roundBannerIcon").textContent = isFinal ? "🏁" : "🔔";
+      $("roundBannerTitle").textContent = isFinal ? `마지막 ${roundNum}라운드!` : `${roundNum}라운드 시작!`;
+      $("roundBannerSub").textContent = isFinal
+        ? "최종 승부를 결정지을 마지막 거래 시간입니다!"
+        : "새로운 주요 뉴스와 주가가 실시간으로 반영되었습니다.";
+
+      // 색종이 파티클 생성
+      const container = $("confettiContainer");
+      container.innerHTML = "";
+      const colors = ["#facc15", "#f87171", "#60a5fa", "#34d399", "#fb923c", "#c084fc"];
+      for (let i = 0; i < 36; i++) {
+        const p = document.createElement("div");
+        p.className = "confetti-piece";
+        p.style.left = Math.random() * 100 + "vw";
+        p.style.background = colors[i % colors.length];
+        p.style.animationDuration = (1.6 + Math.random() * 1.2) + "s";
+        p.style.animationDelay = (Math.random() * 0.35) + "s";
+        container.appendChild(p);
+      }
+
+      const overlay = $("roundOverlay");
+      overlay.classList.remove("active");
+      void overlay.offsetWidth; // 리플로우로 애니메이션 재시작
+      overlay.classList.add("active");
+
+      bgmEngine.sfxRoundChange();
+
+      // 주가 변동 깜빡임 플래그
+      flashStockRows = true;
+      setTimeout(() => { flashStockRows = false; }, 1900);
+
+      clearTimeout(triggerRoundEffect._tid);
+      triggerRoundEffect._tid = setTimeout(() => {
+        overlay.classList.remove("active");
+        container.innerHTML = "";
+      }, 2650);
+    }
+
     function saveState() {
       stateRef.set(state).catch(err => showToast("저장 오류: " + err.message));
     }
@@ -809,6 +940,14 @@
       if (!state.students[currentStudentId]) {
         currentStudentId = Object.keys(state.students)[0];
       }
+
+      // 라운드가 실제로 증가했을 때만 전교생 화면에 전환 효과 실행
+      const roundChanged = lastSeenRound !== null && state.round > lastSeenRound;
+      lastSeenRound = state.round;
+      if (roundChanged) {
+        triggerRoundEffect(state.round, state.maxRounds);
+      }
+
       renderAll();
 
       if (state.raceEnded && !lastShownResultRound) {
@@ -985,7 +1124,12 @@
         const pnl = h.qty > 0 ? (s.price - h.avgPrice) * h.qty : 0;
 
         const tr = document.createElement("tr");
-        tr.className = "stock-row" + (s.id === selectedStockId ? " selected" : "");
+        let cls = "stock-row" + (s.id === selectedStockId ? " selected" : "");
+        if (flashStockRows) {
+          if (pct > 0) cls += " flash-up";
+          else if (pct < 0) cls += " flash-down";
+        }
+        tr.className = cls;
         tr.innerHTML = `
           <td><strong>${s.name}</strong><div style="font-size:0.75rem;color:var(--muted)">${s.sector}</div></td>
           <td><strong>${fmt(s.price)}</strong></td>
@@ -1294,6 +1438,7 @@
       state.teacherPw = keepPw;
       state.newsPrice = keepNewsPrice;
       lastShownResultRound = false;
+      lastSeenRound = 1;
       saveState();
       showToast("게임이 초기화되었습니다.");
     };
