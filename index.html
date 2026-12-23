@@ -96,6 +96,11 @@
       color: var(--text);
     }
     select { font-weight: 700; cursor: pointer; }
+    select:disabled, input:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
 
     .round-pill {
       background: var(--accent-bg);
@@ -127,14 +132,19 @@
       cursor: pointer;
       transition: 0.15s ease;
     }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
     .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
-    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-secondary:hover:not(:disabled) { background: #cbd5e1; }
     .btn-teacher { background: #0f766e; color: #fff; }
-    .btn-teacher:hover { background: #115e59; }
+    .btn-teacher:hover:not(:disabled) { background: #115e59; }
     .btn-danger { background: #dc2626; color: #fff; }
-    .btn-danger:hover { background: #b91c1c; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
     .btn-warn { background: var(--warn); color: #fff; }
     .btn-buy { background: var(--up); color: #fff; flex: 1; }
     .btn-sell { background: var(--down); color: #fff; flex: 1; }
@@ -274,7 +284,7 @@
         <button class="btn-secondary" id="renameStudentBtn">이름 수정</button>
         <button class="btn-secondary" id="addStudentBtn">+ 학생 추가</button>
         <span class="round-pill" id="roundBadge">1라운드 / 10라운드</span>
-        <button class="btn-secondary" id="showResultBtn" style="display: none;">🏆 최종 결과 보기</button>
+        <button class="btn-primary" id="showResultBtn" style="display: none;">🏆 최종 결과 보기</button>
         <button class="btn-teacher" id="toggleTeacherBtn">교사 설정 / 진행 🔒</button>
       </div>
     </div>
@@ -284,7 +294,7 @@
     <section class="card seed-bar">
       <div>
         <strong id="seedStudentLabel">1번 학생 · 초기 자금: 4,000북</strong>
-        <span style="font-size: 0.84rem; color: var(--muted); margin-left: 8px;">라운드 진행·초기화·총 라운드 설정은 교사 비밀번호 인증 후 가능합니다.</span>
+        <span id="seedLockHint" style="font-size: 0.84rem; color: var(--muted); margin-left: 8px;">초기 자금은 1라운드에서만 설정할 수 있습니다.</span>
       </div>
       <div class="seed-controls">
         <input type="text" id="studentNameInput" placeholder="학생 이름 입력" style="width: 140px; font-weight: 700;" />
@@ -330,7 +340,7 @@
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
           <button type="button" class="btn-primary" id="nextRoundBtn">다음 라운드 진행 ▶</button>
-          <button type="button" class="btn-teacher" id="finishRaceBtn">🏆 최종 결과 공개</button>
+          <button type="button" class="btn-teacher" id="finishRaceBtn" disabled title="마지막 라운드에서 활성화됩니다">🏆 최종 결과 공개</button>
           <button type="button" class="btn-danger" id="resetBtn">전체 초기화</button>
         </div>
       </div>
@@ -406,7 +416,7 @@
       <div style="display: grid; gap: 18px;">
         <div class="card">
           <h2 class="section-title">
-            <span>교실 상장 종목 (총 20종목)</span>
+            <span>교실 상장 종목 (총 20종목 · 100~600북대)</span>
             <span style="font-size: 0.8rem; color: var(--muted); font-weight: 500;">행 클릭 시 차트·주문 연동</span>
           </h2>
           <div class="rule-note"><strong>거래 규칙:</strong> 매수 수수료 0.5% · 매도 수수료 0.5% + 매도세 1.0% · 매수 시 주가 상승 / 매도 시 하락</div>
@@ -556,32 +566,32 @@
     const BUY_FEE_RATE = 0.005;
     const SELL_FEE_RATE = 0.005;
     const SELL_TAX_RATE = 0.01;
-    const MIN_STOCK_PRICE = 100;
+    const MIN_STOCK_PRICE = 50; // 하향된 시작 가격에 맞춰 최소 주가도 50북으로 조정
 
+    // 기존 가격 대비 약 30~50% 수준으로 조정된 시작 가격
     const INITIAL_STOCKS = [
-      { id: "samsong", name: "삼송전자", sector: "반도체·가전", price: 1200, desc: "스마트폰·TV·반도체를 생산하는 대표 전자·IT 기업입니다." },
-      { id: "hynixmem", name: "하이닉스메모리", sector: "메모리반도체", price: 1450, desc: "고대역폭 메모리(HBM)와 서버용 반도체를 공급하는 기업입니다." },
-      { id: "hyundaiauto", name: "현대오토모빌", sector: "자동차", price: 850, desc: "전기차·하이브리드·내연기관차를 생산하는 완성차 기업입니다." },
-      { id: "corebat", name: "코어배터리", sector: "이차전지", price: 1050, desc: "전기차와 에너지저장장치(ESS)용 배터리를 제조합니다." },
-      { id: "daehanbio", name: "대한바이오", sector: "바이오·제약", price: 720, desc: "신약 연구와 바이오 의약품 생산을 주력으로 하는 기업입니다." },
-      { id: "cellmed", name: "셀메드사이언스", sector: "진단·헬스케어", price: 480, desc: "의료 진단 키트와 유전자 분석 장비를 개발합니다." },
-      { id: "seoulpay", name: "서울페이뱅크", sector: "금융·핀테크", price: 620, desc: "모바일 결제와 디지털 은행 서비스를 제공하는 금융 기업입니다." },
-      { id: "miraesec", name: "미래증권", sector: "증권·자산운용", price: 390, desc: "주식 중개와 펀드·연금 자산관리를 담당하는 증권사입니다." },
-      { id: "hanbitenergy", name: "한빛에너지", sector: "전력·발전", price: 540, desc: "전국 전력 공급과 발전 설비를 운영하는 에너지 기업입니다." },
-      { id: "greengrid", name: "그린그리드", sector: "신재생·송배전", price: 430, desc: "태양광·풍력 발전과 스마트 전력망 구축을 맡고 있습니다." },
-      { id: "lottefood", name: "한강푸드유통", sector: "식품·유통", price: 350, desc: "간편식·음료·대형마트 유통망을 운영하는 생활소비재 기업입니다." },
-      { id: "kfoodmart", name: "우리마켓리테일", sector: "편의점·리테일", price: 410, desc: "전국 동네 마트와 편의점 체인을 운영하는 유통 기업입니다." },
-      { id: "starflix", name: "스타플릭스엔터", sector: "미디어·콘텐츠", price: 670, desc: "드라마·예능·음악 콘텐츠를 제작하고 글로벌 배급합니다." },
-      { id: "pixelsoft", name: "픽셀소프트게임즈", sector: "게임·소프트웨어", price: 700, desc: "모바일·PC 게임과 가상세계 플랫폼을 개발하는 기업입니다." },
-      { id: "skyair", name: "스카이라인항공", sector: "항공·여행", price: 510, desc: "국내선·국제선 여객 및 화물 운송을 담당하는 항공사입니다." },
-      { id: "baedalgo", name: "바로고모빌리티", sector: "물류·배송", price: 320, desc: "당일 배송·택배 물류 네트워크를 운영하는 기업입니다." },
-      { id: "ktelcom", name: "대한텔레콤", sector: "통신·5G", price: 580, desc: "무선 통신망과 기업용 클라우드 인프라를 제공합니다." },
-      { id: "daehancity", name: "대한도시건설", sector: "건설·부동산", price: 370, desc: "주거 단지, 학교·공공시설, 도로 인프라를 시공합니다." },
-      { id: "cheilchem", name: "제일케미칼", sector: "화학·소재", price: 490, desc: "디스플레이·포장·자동차용 첨단 소재를 생산합니다." },
-      { id: "oceanbio", name: "오션블루조선", sector: "조선·해양", price: 640, desc: "친환경 선박과 해양 플랜트 건조를 주력으로 합니다." }
+      { id: "samsong", name: "삼송전자", sector: "반도체·가전", price: 480, desc: "스마트폰·TV·반도체를 생산하는 대표 전자·IT 기업입니다." },
+      { id: "hynixmem", name: "하이닉스메모리", sector: "메모리반도체", price: 580, desc: "고대역폭 메모리(HBM)와 서버용 반도체를 공급하는 기업입니다." },
+      { id: "hyundaiauto", name: "현대오토모빌", sector: "자동차", price: 340, desc: "전기차·하이브리드·내연기관차를 생산하는 완성차 기업입니다." },
+      { id: "corebat", name: "코어배터리", sector: "이차전지", price: 420, desc: "전기차와 에너지저장장치(ESS)용 배터리를 제조합니다." },
+      { id: "daehanbio", name: "대한바이오", sector: "바이오·제약", price: 290, desc: "신약 연구와 바이오 의약품 생산을 주력으로 하는 기업입니다." },
+      { id: "cellmed", name: "셀메드사이언스", sector: "진단·헬스케어", price: 190, desc: "의료 진단 키트와 유전자 분석 장비를 개발합니다." },
+      { id: "seoulpay", name: "서울페이뱅크", sector: "금융·핀테크", price: 250, desc: "모바일 결제와 디지털 은행 서비스를 제공하는 금융 기업입니다." },
+      { id: "miraesec", name: "미래증권", sector: "증권·자산운용", price: 160, desc: "주식 중개와 펀드·연금 자산관리를 담당하는 증권사입니다." },
+      { id: "hanbitenergy", name: "한빛에너지", sector: "전력·발전", price: 220, desc: "전국 전력 공급과 발전 설비를 운영하는 에너지 기업입니다." },
+      { id: "greengrid", name: "그린그리드", sector: "신재생·송배전", price: 170, desc: "태양광·풍력 발전과 스마트 전력망 구축을 맡고 있습니다." },
+      { id: "lottefood", name: "한강푸드유통", sector: "식품·유통", price: 140, desc: "간편식·음료·대형마트 유통망을 운영하는 생활소비재 기업입니다." },
+      { id: "kfoodmart", name: "우리마켓리테일", sector: "편의점·리테일", price: 160, desc: "전국 동네 마트와 편의점 체인을 운영하는 유통 기업입니다." },
+      { id: "starflix", name: "스타플릭스엔터", sector: "미디어·콘텐츠", price: 270, desc: "드라마·예능·음악 콘텐츠를 제작하고 글로벌 배급합니다." },
+      { id: "pixelsoft", name: "픽셀소프트게임즈", sector: "게임·소프트웨어", price: 280, desc: "모바일·PC 게임과 가상세계 플랫폼을 개발하는 기업입니다." },
+      { id: "skyair", name: "스카이라인항공", sector: "항공·여행", price: 200, desc: "국내선·국제선 여객 및 화물 운송을 담당하는 항공사입니다." },
+      { id: "baedalgo", name: "바로고모빌리티", sector: "물류·배송", price: 130, desc: "당일 배송·택배 물류 네트워크를 운영하는 기업입니다." },
+      { id: "ktelcom", name: "대한텔레콤", sector: "통신·5G", price: 230, desc: "무선 통신망과 기업용 클라우드 인프라를 제공합니다." },
+      { id: "daehancity", name: "대한도시건설", sector: "건설·부동산", price: 150, desc: "주거 단지, 학교·공공시설, 도로 인프라를 시공합니다." },
+      { id: "cheilchem", name: "제일케미칼", sector: "화학·소재", price: 200, desc: "디스플레이·포장·자동차용 첨단 소재를 생산합니다." },
+      { id: "oceanbio", name: "오션블루조선", sector: "조선·해양", price: 260, desc: "친환경 선박과 해양 플랜트 건조를 주력으로 합니다." }
     ];
 
-    // 라운드별 5개 종목 주요 뉴스 풀
     const STOCK_NEWS_POOL = [
       { stockId: "samsong", pct: 0.14, title: "AI 스마트폰 신제품 사전예약 폭주", detail: "전 세계 주문량이 예상치를 크게 웃돌았습니다." },
       { stockId: "hynixmem", pct: 0.18, title: "차세대 HBM 반도체 대량 공급 계약", detail: "글로벌 데이터센터향 납품이 확대됩니다." },
@@ -647,7 +657,6 @@
     let teacherUnlocked = false;
     let lastShownResultRound = false;
 
-    // 멀티 트랙 BGM & 독립 효과음 엔진
     const bgmEngine = {
       ctx: null, timerId: null, enabled: false, volume: 0.25, mood: "flat", theme: "auto", step: 0,
       patterns: {
@@ -683,7 +692,6 @@
         osc.connect(gain); gain.connect(this.ctx.destination);
         osc.start(now); osc.stop(now + dur + 0.02);
       },
-      // 독립 효과음 (BGM 꺼짐 상태에서도 작동)
       sfxBuy() {
         this.ensureCtx();
         this.playTone(587.33, 0.09, "triangle", 1.2, true, 0);
@@ -815,9 +823,24 @@
       const st = state.students[currentStudentId];
       if (!st) return;
 
+      const isRoundOne = state.round === 1 && !state.raceEnded;
+      const isLastRoundOrEnded = state.round >= state.maxRounds || state.raceEnded;
+
       $("roundBadge").textContent = `${state.round}라운드 / ${state.maxRounds}라운드`;
       $("maxRoundsSelect").value = String(state.maxRounds || 10);
+
+      // 최종 결과 보기 버튼은 마지막 라운드가 끝났을 때만 표시 & 활성화
       $("showResultBtn").style.display = state.raceEnded ? "inline-block" : "none";
+      $("finishRaceBtn").disabled = !isLastRoundOrEnded;
+
+      // 초기 자금 설정은 1라운드에서만 가능, 2라운드부터 비활성화
+      $("seedPresetSelect").disabled = !isRoundOne;
+      $("seedCustomInput").disabled = !isRoundOne;
+      $("applySeedBtn").disabled = !isRoundOne;
+      $("seedLockHint").textContent = isRoundOne
+        ? "초기 자금은 1라운드에서만 설정할 수 있습니다."
+        : "2라운드부터는 초기 자금을 변경할 수 없습니다.";
+
       $("newsRoundTag").textContent = `${state.round}라운드 주요 뉴스`;
 
       // 주요 뉴스 5개 카드 렌더링
@@ -994,6 +1017,9 @@
       $("seedCustomInput").style.display = e.target.value === "custom" ? "inline-block" : "none";
     };
     $("applySeedBtn").onclick = () => {
+      if (state.round > 1 || state.raceEnded) {
+        return showToast("초기 자금은 1라운드에서만 설정할 수 있습니다.");
+      }
       const val = $("seedPresetSelect").value === "custom" ? parseInt($("seedCustomInput").value, 10) : parseInt($("seedPresetSelect").value, 10);
       if (!val || val < 100) return;
       const st = state.students[currentStudentId];
@@ -1147,6 +1173,9 @@
 
     $("nextRoundBtn").onclick = () => advanceRound();
     $("finishRaceBtn").onclick = () => {
+      if (state.round < state.maxRounds && !state.raceEnded) {
+        return showToast("마지막 라운드가 끝난 뒤 공개할 수 있습니다.");
+      }
       state.raceEnded = true;
       saveState();
       openResultModal();
@@ -1164,7 +1193,7 @@
     };
 
     $("resetBtn").onclick = () => {
-      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요?")) return;
+      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요? (새 시작 가격 적용)")) return;
       const keepMax = state.maxRounds || 10;
       const keepPw = state.teacherPw || "1234";
       state = createInitialState(keepMax);
