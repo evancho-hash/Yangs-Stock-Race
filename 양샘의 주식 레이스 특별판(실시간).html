@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교실 모의 주식 레이스 (실시간 공유 · 다양한 BGM)</title>
+  <!-- Firebase SDK (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #162033;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --up: #dc2626;
+      --up-bg: #fef2f2;
+      --down: #2563eb;
+      --down-bg: #eff6ff;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --accent-bg: #eef2ff;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 22px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--muted);
+    }
+    .sync-badge.online { background: #dcfce7; color: #166534; }
+    .sync-badge.offline { background: #fee2e2; color: #991b1b; }
+
+    .brand h1 { margin: 0; font-size: 1.12rem; display: flex; align-items: center; gap: 8px; }
+    .brand p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input[type="number"], input[type="text"], input[type="password"], textarea {
+      font-family: inherit;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    select { font-weight: 700; cursor: pointer; }
+
+    .round-pill {
+      background: var(--accent-bg);
+      color: var(--primary);
+      font-weight: 800;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+    }
+
+    .bgm-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-teacher { background: #0f766e; color: #fff; }
+    .btn-teacher:hover { background: #115e59; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-buy { background: var(--up); color: #fff; flex: 1; }
+    .btn-sell { background: var(--down); color: #fff; flex: 1; }
+
+    main {
+      max-width: 1380px;
+      margin: 18px auto;
+      padding: 0 18px 44px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .stat-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .stat-value { font-size: 1.35rem; font-weight: 800; }
+    .stat-sub { font-size: 0.82rem; margin-top: 4px; font-weight: 700; }
+
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .warn-text { color: var(--warn); }
+
+    .seed-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .seed-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .news-banner {
+      background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+      border: 1px solid #bfdbfe;
+    }
+
+    .news-tag {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-right: 8px;
+    }
+
+    .teacher-panel { display: none; border: 2px solid #99f6e4; background: #f0fdfa; }
+    .teacher-panel.open { display: block; }
+
+    .flow-control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fff;
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-top: 12px;
+    }
+
+    .teacher-grid { display: grid; grid-template-columns: 0.9fr 1.5fr; gap: 16px; margin-top: 12px; }
+    @media (max-width: 960px) { .teacher-grid { grid-template-columns: 1fr; } }
+
+    .impact-inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .impact-box { background: #fff; border: 1px solid #ccfbf1; border-radius: 10px; padding: 7px 9px; font-size: 0.82rem; }
+    .impact-box label { display: block; font-weight: 700; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .workspace { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 1040px) { .workspace { grid-template-columns: 1fr; } }
+
+    .section-title { margin: 0 0 12px; font-size: 1.02rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rule-note { font-size: 0.8rem; color: var(--muted); background: #f8fafc; border: 1px solid var(--line); padding: 8px 11px; border-radius: 9px; margin-bottom: 10px; }
+
+    .stock-scroll { max-height: 520px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 0.76rem; font-weight: 700; background: #f8fafc; position: sticky; top: 0; z-index: 2; }
+    tbody tr.stock-row { cursor: pointer; }
+    tbody tr.stock-row:hover { background: #f8fafc; }
+    tbody tr.selected { background: var(--accent-bg); }
+
+    .badge-change { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .badge-up { background: var(--up-bg); color: var(--up); }
+    .badge-down { background: var(--down-bg); color: var(--down); }
+
+    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 0.78rem; font-weight: 800; background: #e2e8f0; }
+    .rank-1 { background: #fef08a; color: #854d0e; }
+    .rank-2 { background: #e2e8f0; color: #334155; }
+    .rank-3 { background: #fed7aa; color: #9a3412; }
+
+    .chart-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 12px; }
+    .trade-form { display: grid; gap: 10px; }
+    .form-row { display: flex; gap: 8px; align-items: center; }
+    .quick-qty { display: flex; flex-wrap: wrap; gap: 6px; }
+    .quick-qty button { padding: 6px 10px; font-size: 0.8rem; background: #f1f5f9; color: var(--text); }
+
+    .trade-summary-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 5px; font-size: 0.86rem; }
+    .trade-summary-line { display: flex; justify-content: space-between; color: var(--muted); }
+    .btn-group { display: flex; gap: 10px; margin-top: 2px; }
+
+    .loan-box { display: grid; gap: 10px; background: var(--warn-bg); border: 1px solid #fde68a; border-radius: 12px; padding: 12px; }
+    .log-list { max-height: 200px; overflow-y: auto; display: grid; gap: 7px; }
+    .log-item { padding: 9px 11px; border-radius: 9px; background: #f8fafc; border: 1px solid var(--line); font-size: 0.84rem; display: flex; justify-content: space-between; gap: 8px; }
+    .empty-msg { color: var(--muted); font-size: 0.88rem; padding: 12px 0; text-align: center; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: #fff; border-radius: 16px; padding: 22px; width: 100%; max-width: 380px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25); display: grid; gap: 12px; }
+
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; background: #0f172a; color: #fff;
+      padding: 12px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2); opacity: 0; transform: translateY(10px);
+      pointer-events: none; transition: 0.2s ease; z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-badge">CLASS STOCK 20</span>
+        <div>
+          <h1>
+            우리 교실 모의 주식 체험
+            <span class="sync-badge" id="syncBadge">연결 중...</span>
+          </h1>
+          <p>화폐 단위: 북 · 실시간 전교생 공유 · 5가지 테마 BGM · 교사 잠금</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="bgm-pill" id="bgmPill">
+          <span id="bgmMoodLabel">BGM: 보합장</span>
+          <select id="bgmThemeSelect" aria-label="BGM 스타일 선택" style="padding: 3px 6px; font-size: 0.78rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <option value="auto">자동 (시장 반응형)</option>
+            <option value="arcade">8비트 아케이드</option>
+            <option value="lofi">로파이 피아노</option>
+            <option value="tension">뉴스 속보</option>
+            <option value="festival">마림바 축제</option>
+          </select>
+          <button type="button" class="btn-secondary" id="bgmToggleBtn" style="padding: 4px 9px; font-size: 0.78rem;">켜기</button>
+          <input type="range" id="bgmVolume" min="0" max="1" step="0.05" value="0.25" style="width: 60px; cursor: pointer;" aria-label="BGM 음량" />
+        </div>
+
+        <label for="studentSelect" style="font-size: 0.85rem; font-weight: 700;">내 이름:</label>
+        <select id="studentSelect"></select>
+        <button class="btn-secondary" id="renameStudentBtn">이름 수정</button>
+        <button class="btn-secondary" id="addStudentBtn">+ 학생 추가</button>
+        <span class="round-pill" id="roundBadge">1라운드 / 10라운드</span>
+        <button class="btn-primary" id="nextRoundBtn">다음 라운드</button>
+        <button class="btn-teacher" id="toggleTeacherBtn">교사 설정 / 뉴스 🔒</button>
+        <button class="btn-secondary" id="resetBtn">초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card seed-bar">
+      <div>
+        <strong id="seedStudentLabel">1번 학생 · 초기 자금: 4,000북</strong>
+        <span style="font-size: 0.84rem; color: var(--muted); margin-left: 8px;">학생이 거래하면 모든 기기에 즉시 공유됩니다.</span>
+      </div>
+      <div class="seed-controls">
+        <input type="text" id="studentNameInput" placeholder="학생 이름 입력" style="width: 140px; font-weight: 700;" />
+        <button type="button" class="btn-secondary" id="saveNameBtn">이름 저장</button>
+        <select id="seedPresetSelect">
+          <option value="3000">3,000북</option>
+          <option value="4000" selected>4,000북</option>
+          <option value="5000">5,000북</option>
+          <option value="custom">직접 입력</option>
+        </select>
+        <input type="number" id="seedCustomInput" min="100" step="100" value="4000" style="width: 110px; display: none; font-weight: 700;" />
+        <button type="button" class="btn-primary" id="applySeedBtn">초기 자금 적용</button>
+      </div>
+    </section>
+
+    <section class="card teacher-panel" id="teacherPanel">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+        <div>
+          <strong style="font-size: 1rem; color: #0f766e;">교사용 설정 & 뉴스 직접 입력 모드 (인증 완료)</strong>
+          <div style="font-size: 0.84rem; color: var(--muted);">비밀번호 변경 및 뉴스 입력 시 모든 학생 화면에 실시간 반영됩니다. (기본: 1234)</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <input type="password" id="newTeacherPwInput" placeholder="새 비밀번호" style="width: 120px; padding: 7px 10px;" />
+          <button type="button" class="btn-secondary" id="changeTeacherPwBtn">비번 변경</button>
+          <button type="button" class="btn-secondary" id="fillSampleNewsBtn">예시 뉴스 채우기</button>
+          <button type="button" class="btn-teacher" id="applyCustomNewsBtn">뉴스 적용 & 다음 라운드</button>
+          <button type="button" class="btn-secondary" id="lockTeacherBtn">교사 잠금 🔒</button>
+        </div>
+      </div>
+
+      <div class="flow-control-bar">
+        <div>
+          <strong style="font-size: 0.9rem; color: #0f766e;">매수·매도 수급 주가 반영 강도 (1주 체결 시)</strong>
+          <div style="font-size: 0.8rem; color: var(--muted);" id="flowStrengthDesc">현재: 1주 매수 시 +1.0% 상승, 1주 매도 시 -1.0% 하락 (주문당 최대 ±15%)</div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <select id="flowStrengthPreset">
+            <option value="0">0% (변동 없음)</option>
+            <option value="0.5">0.5% (잔잔)</option>
+            <option value="1" selected>1.0% (보통)</option>
+            <option value="2">2.0% (활발)</option>
+            <option value="custom">직접 입력 (%)</option>
+          </select>
+          <input type="number" id="flowStrengthCustom" min="0" max="20" step="0.1" value="1" style="width: 90px; display: none; font-weight: 700;" />
+        </div>
+      </div>
+
+      <div class="teacher-grid">
+        <div style="display: grid; gap: 8px; align-content: start;">
+          <label style="font-weight: 700; font-size: 0.86rem;">속보 헤드라인</label>
+          <input type="text" id="customHeadline" placeholder="예: 삼송전자 신제품 대박 & 코어배터리 수주!" />
+          <label style="font-weight: 700; font-size: 0.86rem;">뉴스 상세 설명</label>
+          <textarea id="customDetail" rows="4" placeholder="시장 상황 설명을 입력하세요."></textarea>
+        </div>
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.86rem; margin-bottom: 6px;">20종목 예상 등락률 (%)</label>
+          <div class="impact-inputs" id="customImpactsContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <div class="card">
+        <div class="stat-label">순자산 (현금 + 주식 - 대출)</div>
+        <div class="stat-value" id="netAssets">4,000북</div>
+        <div class="stat-sub" id="totalReturn">수익률 0.00% (0북)</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">보유 현금</div>
+        <div class="stat-value" id="cashBalance">4,000북</div>
+        <div class="stat-sub" style="color: var(--muted);">주문·상환 가능</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">주식 평가 금액</div>
+        <div class="stat-value" id="stockValue">0북</div>
+        <div class="stat-sub" id="unrealizedPnl">평가손익 0북</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">대출 잔액 (라운드당 5% 이자)</div>
+        <div class="stat-value warn-text" id="loanBalance">0북</div>
+        <div class="stat-sub" style="color: var(--muted);" id="loanLimitText">최대 한도 3,000북</div>
+      </div>
+    </section>
+
+    <section class="card news-banner">
+      <div>
+        <span class="news-tag" id="newsRoundTag">1라운드 속보</span>
+        <strong id="newsHeadline">모의 주식 장이 열렸습니다!</strong>
+        <div id="newsDetail" style="font-size: 0.88rem; color: var(--muted); margin-top: 4px;">상단 BGM [켜기] 버튼을 누르고 거래를 시작해 보세요.</div>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div style="display: grid; gap: 18px;">
+        <div class="card">
+          <h2 class="section-title">
+            <span>교실 상장 종목 (총 20종목)</span>
+            <span style="font-size: 0.8rem; color: var(--muted); font-weight: 500;">행 클릭 시 차트·주문 연동</span>
+          </h2>
+          <div class="rule-note"><strong>거래 규칙:</strong> 매수 수수료 0.5% · 매도 수수료 0.5% + 매도세 1.0% · 매수 시 주가 상승 / 매도 시 하락</div>
+          <div class="stock-scroll">
+            <table>
+              <thead>
+                <tr><th>종목명</th><th>현재가</th><th>등락률</th><th>보유</th><th>평가손익</th></tr>
+              </thead>
+              <tbody id="stockTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">
+            <span>반 전체 실시간 순위표 (리더보드)</span>
+            <span style="font-size: 0.8rem; color: var(--muted); font-weight: 500;">초기 자금 대비 수익률</span>
+          </h2>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr><th>순위</th><th>학생</th><th>순자산</th><th>수익률</th><th>초기자금</th></tr>
+              </thead>
+              <tbody id="leaderboardBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; gap: 18px;">
+        <div class="card">
+          <h2 class="section-title">
+            <span id="detailTitle">종목 상세 및 주문</span>
+            <span id="detailPrice" style="font-size: 1rem; color: var(--primary);">0북</span>
+          </h2>
+          <p id="detailDesc" style="margin: 0 0 10px; font-size: 0.86rem; color: var(--muted);"></p>
+          <div class="chart-box">
+            <svg id="priceChart" viewBox="0 0 440 140" width="100%" height="140"></svg>
+          </div>
+          <div class="trade-form">
+            <div class="form-row">
+              <label for="qtyInput" style="font-weight: 700; min-width: 52px;">수량</label>
+              <input type="number" id="qtyInput" min="1" value="1" style="width: 100%; font-weight: 700;" />
+            </div>
+            <div class="quick-qty">
+              <button type="button" data-qty="1">1주</button>
+              <button type="button" data-qty="3">3주</button>
+              <button type="button" data-qty="5">5주</button>
+              <button type="button" id="maxBuyBtn">최대 매수</button>
+            </div>
+            <div class="trade-summary-box">
+              <div class="trade-summary-line"><span>예상 주문 금액</span><strong id="estTradeAmount">0북</strong></div>
+              <div class="trade-summary-line"><span>매수 총 결제(수수료 0.5%)</span><strong id="estBuyTotal">0북</strong></div>
+              <div class="trade-summary-line"><span>매도 실수령(수수료+세금 1.5%)</span><strong id="estSellNet">0북</strong></div>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn-buy" id="buyBtn">매수하기</button>
+              <button type="button" class="btn-sell" id="sellBtn">매도하기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">
+            <span>교실 대출 / 신용 관리</span>
+            <span style="font-size: 0.78rem; color: var(--warn); font-weight: 700;">라운드 종료 시 이자 5%</span>
+          </h2>
+          <div class="loan-box">
+            <div style="font-size: 0.84rem; color: #78350f;">
+              현재 대출: <strong id="panelLoanAmount">0북</strong> · 추가 가능: <strong id="panelAvailLoan">3,000북</strong>
+            </div>
+            <div class="form-row">
+              <input type="number" id="loanAmountInput" min="100" step="100" value="1000" style="width: 100%; font-weight: 700;" />
+              <button type="button" class="btn-warn" id="borrowBtn" style="white-space: nowrap;">대출 받기</button>
+              <button type="button" class="btn-secondary" id="repayBtn" style="white-space: nowrap;">현금 상환</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">실시간 거래 내역 (선택 학생)</h2>
+          <div class="log-list" id="tradeLogList"><div class="empty-msg">아직 체결된 거래가 없습니다.</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="pwModal">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <strong style="font-size: 1.05rem; color: #0f766e;">교사 비밀번호 입력</strong>
+        <button type="button" class="btn-secondary" id="closePwModalBtn" style="padding: 4px 9px;">닫기</button>
+      </div>
+      <p style="margin: 0; font-size: 0.85rem; color: var(--muted);">초기 비밀번호: <strong>1234</strong></p>
+      <input type="password" id="pwInput" placeholder="비밀번호 입력" style="width: 100%; font-weight: 700;" />
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" class="btn-secondary" id="cancelPwBtn">취소</button>
+        <button type="button" class="btn-teacher" id="submitPwBtn">잠금 해제</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Firebase 설정 (사용자 제공)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCswYn9BVSmAX5vwKkoA-djMlCkoTdHSEY",
+      authDomain: "teacher-yangs-stock-race.firebaseapp.com",
+      databaseURL: "https://teacher-yangs-stock-race-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "teacher-yangs-stock-race",
+      storageBucket: "teacher-yangs-stock-race.firebasestorage.app",
+      messagingSenderId: "1038010684469",
+      appId: "1:1038010684469:web:5af6c0ab2c43d3d0d60d7c",
+      measurementId: "G-BQRDENP7X4"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const stateRef = db.ref("classStockGame/v1");
+
+    const UNIT = "북";
+    const MAX_LOAN = 3000;
+    const LOAN_INTEREST_RATE = 0.05;
+    const BUY_FEE_RATE = 0.005;
+    const SELL_FEE_RATE = 0.005;
+    const SELL_TAX_RATE = 0.01;
+    const MIN_STOCK_PRICE = 100;
+    const MAX_ROUNDS = 10;
+
+    const INITIAL_STOCKS = [
+      { id: "samsong", name: "삼송전자", sector: "반도체·가전", price: 1200, desc: "스마트폰·TV·반도체를 생산하는 대표 전자·IT 기업입니다." },
+      { id: "hynixmem", name: "하이닉스메모리", sector: "메모리반도체", price: 1450, desc: "고대역폭 메모리(HBM)와 서버용 반도체를 공급하는 기업입니다." },
+      { id: "hyundaiauto", name: "현대오토모빌", sector: "자동차", price: 850, desc: "전기차·하이브리드·내연기관차를 생산하는 완성차 기업입니다." },
+      { id: "corebat", name: "코어배터리", sector: "이차전지", price: 1050, desc: "전기차와 에너지저장장치(ESS)용 배터리를 제조합니다." },
+      { id: "daehanbio", name: "대한바이오", sector: "바이오·제약", price: 720, desc: "신약 연구와 바이오 의약품 생산을 주력으로 하는 기업입니다." },
+      { id: "cellmed", name: "셀메드사이언스", sector: "진단·헬스케어", price: 480, desc: "의료 진단 키트와 유전자 분석 장비를 개발합니다." },
+      { id: "seoulpay", name: "서울페이뱅크", sector: "금융·핀테크", price: 620, desc: "모바일 결제와 디지털 은행 서비스를 제공하는 금융 기업입니다." },
+      { id: "miraesec", name: "미래증권", sector: "증권·자산운용", price: 390, desc: "주식 중개와 펀드·연금 자산관리를 담당하는 증권사입니다." },
+      { id: "hanbitenergy", name: "한빛에너지", sector: "전력·발전", price: 540, desc: "전국 전력 공급과 발전 설비를 운영하는 에너지 기업입니다." },
+      { id: "greengrid", name: "그린그리드", sector: "신재생·송배전", price: 430, desc: "태양광·풍력 발전과 스마트 전력망 구축을 맡고 있습니다." },
+      { id: "lottefood", name: "한강푸드유통", sector: "식품·유통", price: 350, desc: "간편식·음료·대형마트 유통망을 운영하는 생활소비재 기업입니다." },
+      { id: "kfoodmart", name: "우리마켓리테일", sector: "편의점·리테일", price: 410, desc: "전국 동네 마트와 편의점 체인을 운영하는 유통 기업입니다." },
+      { id: "starflix", name: "스타플릭스엔터", sector: "미디어·콘텐츠", price: 670, desc: "드라마·예능·음악 콘텐츠를 제작하고 글로벌 배급합니다." },
+      { id: "pixelsoft", name: "픽셀소프트게임즈", sector: "게임·소프트웨어", price: 700, desc: "모바일·PC 게임과 가상세계 플랫폼을 개발하는 기업입니다." },
+      { id: "skyair", name: "스카이라인항공", sector: "항공·여행", price: 510, desc: "국내선·국제선 여객 및 화물 운송을 담당하는 항공사입니다." },
+      { id: "baedalgo", name: "바로고모빌리티", sector: "물류·배송", price: 320, desc: "당일 배송·택배 물류 네트워크를 운영하는 기업입니다." },
+      { id: "ktelcom", name: "대한텔레콤", sector: "통신·5G", price: 580, desc: "무선 통신망과 기업용 클라우드 인프라를 제공합니다." },
+      { id: "daehancity", name: "대한도시건설", sector: "건설·부동산", price: 370, desc: "주거 단지, 학교·공공시설, 도로 인프라를 시공합니다." },
+      { id: "cheilchem", name: "제일케미칼", sector: "화학·소재", price: 490, desc: "디스플레이·포장·자동차용 첨단 소재를 생산합니다." },
+      { id: "oceanbio", name: "오션블루조선", sector: "조선·해양", price: 640, desc: "친환경 선박과 해양 플랜트 건조를 주력으로 합니다." }
+    ];
+
+    const NEWS_EVENTS = [
+      { headline: "AI 서버 수요 폭증! 메모리 반도체·전력망 동반 강세", detail: "삼송전자와 하이닉스메모리, 그린그리드에 매수세가 유입됩니다.", impacts: { samsong: 0.14, hynixmem: 0.18, greengrid: 0.11, hanbitenergy: 0.08, skyair: -0.04 } },
+      { headline: "전기차 보조금 확대 및 배터리 신기술 발표", detail: "현대오토모빌과 코어배터리, 제일케미칼이 상승세를 보입니다.", impacts: { hyundaiauto: 0.15, corebat: 0.17, cheilchem: 0.09, skyair: -0.05 } },
+      { headline: "글로벌 바이오 학회 신약 임상 긍정적 결과 공개", detail: "대한바이오와 셀메드사이언스가 주목받으며 헬스케어가 강세입니다.", impacts: { daehanbio: 0.19, cellmed: 0.15, seoulpay: 0.03 } },
+      { headline: "금리 변동성 확대와 소비 심리 위축 우려", detail: "금융·유통·건설 업종이 단기 조정을 받고 있습니다.", impacts: { seoulpay: -0.08, miraesec: -0.10, kfoodmart: -0.06, daehancity: -0.09 } },
+      { headline: "K-콘텐츠·신작 게임 글로벌 흥행 돌풍", detail: "스타플릭스엔터와 픽셀소프트게임즈가 강세입니다.", impacts: { starflix: 0.18, pixelsoft: 0.16, ktelcom: 0.06 } },
+      { headline: "국제 유가 상승으로 항공·물류 연료비 부담 증가", detail: "스카이라인항공과 바로고모빌리티는 비용 부담이 커졌습니다.", impacts: { skyair: -0.13, baedalgo: -0.07, hanbitenergy: 0.09 } },
+      { headline: "친환경 선박 신규 수주 및 도시 인프라 투자 확대", detail: "오션블루조선과 대한도시건설, 제일케미칼에 호재입니다.", impacts: { oceanbio: 0.16, daehancity: 0.11, cheilchem: 0.08 } },
+      { headline: "외식·간편식 소비 증가 및 모바일 결제 확대", detail: "한강푸드유통, 우리마켓리테일, 서울페이뱅크가 견조합니다.", impacts: { lottefood: 0.11, kfoodmart: 0.10, seoulpay: 0.08 } },
+      { headline: "공급망 점검 이슈로 일부 부품·소재 출하 지연", detail: "하이닉스메모리와 코어배터리가 단기 변동성을 겪습니다.", impacts: { hynixmem: -0.09, corebat: -0.08, baedalgo: -0.06, daehanbio: 0.05 } },
+      { headline: "업종별 순환매 장세", detail: "20개 종목이 고르게 움직였습니다.", impacts: { ktelcom: 0.05, lottefood: 0.04, starflix: 0.05 } }
+    ];
+
+    function createInitialState() {
+      const stocks = {};
+      INITIAL_STOCKS.forEach(s => {
+        stocks[s.id] = { ...s, prevPrice: s.price, history: [s.price] };
+      });
+      const students = {};
+      ["1번 학생", "2번 학생", "3번 학생", "4번 학생", "5번 학생"].forEach((name, idx) => {
+        const id = "s" + (idx + 1);
+        students[id] = { id, name, initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [] };
+      });
+      return {
+        round: 1,
+        teacherPw: "1234",
+        flowStrengthPct: 1.0,
+        news: { round: 1, headline: "모의 주식 장이 열렸습니다!", detail: "모든 학생의 거래가 실시간으로 공유됩니다." },
+        stocks,
+        students
+      };
+    }
+
+    let state = createInitialState();
+    let currentStudentId = localStorage.getItem("myStockStudentId") || "s1";
+    let selectedStockId = "samsong";
+    let teacherUnlocked = false;
+
+    // 멀티 트랙 5가지 테마 BGM 엔진
+    const bgmEngine = {
+      ctx: null, timerId: null, enabled: false, volume: 0.25, mood: "flat", theme: "auto", step: 0,
+      patterns: {
+        up: { label: "상승장 🎉", tempoMs: 200, melodyType: "triangle", bassType: "sine", melody: [523.25, 659.25, 783.99, 1046.5, 987.77, 783.99, 880, 1046.5, 1174.66, 1046.5, 783.99, 659.25, 698.46, 880, 1046.5, 783.99], bass: [130.81, 0, 196, 0, 174.61, 0, 196, 0, 146.83, 0, 196, 0, 164.81, 0, 196, 0], chord: [261.63, 329.63, 392] },
+        down: { label: "하락장 📉", tempoMs: 320, melodyType: "sawtooth", bassType: "triangle", melody: [220, 0, 261.63, 246.94, 220, 0, 196, 207.65, 185, 0, 174.61, 164.81, 146.83, 0, 164.81, 0], bass: [110, 110, 0, 0, 98, 98, 0, 0, 92.5, 92.5, 0, 0, 82.41, 82.41, 0, 0], chord: [110, 130.81, 164.81] },
+        flat: { label: "보합장 ⚖️", tempoMs: 280, melodyType: "sine", bassType: "sine", melody: [392, 440, 493.88, 523.25, 493.88, 440, 392, 329.63, 392, 440, 392, 329.63, 293.66, 329.63, 392, 0], bass: [196, 0, 0, 0, 164.81, 0, 0, 0, 146.83, 0, 0, 0, 196, 0, 0, 0], chord: [261.63, 329.63, 392] },
+        arcade: { label: "아케이드 🕹️", tempoMs: 160, melodyType: "square", bassType: "triangle", melody: [523.25, 523.25, 659.25, 783.99, 659.25, 783.99, 1046.5, 0, 880, 783.99, 659.25, 523.25, 587.33, 659.25, 587.33, 0], bass: [130.81, 196, 130.81, 196, 174.61, 220, 174.61, 220, 146.83, 196, 146.83, 196, 164.81, 196, 130.81, 0], chord: [] },
+        lofi: { label: "로파이 ☕", tempoMs: 380, melodyType: "sine", bassType: "sine", melody: [329.63, 0, 392, 493.88, 0, 440, 392, 0, 293.66, 0, 349.23, 440, 0, 392, 329.63, 0], bass: [130.81, 0, 0, 130.81, 0, 146.83, 0, 0, 110, 0, 0, 110, 0, 123.47, 0, 0], chord: [261.63, 311.13, 392, 466.16] },
+        tension: { label: "뉴스 속보 🚨", tempoMs: 180, melodyType: "triangle", bassType: "sawtooth", melody: [440, 440, 0, 466.16, 440, 0, 440, 0, 392, 392, 0, 440, 392, 0, 329.63, 0], bass: [110, 0, 110, 0, 110, 0, 110, 0, 98, 0, 98, 0, 82.41, 0, 82.41, 0], chord: [] },
+        festival: { label: "축제 🎉", tempoMs: 220, melodyType: "triangle", bassType: "sine", melody: [587.33, 659.25, 739.99, 880, 739.99, 880, 1174.66, 987.77, 880, 739.99, 659.25, 587.33, 659.25, 739.99, 880, 0], bass: [146.83, 0, 220, 0, 196, 0, 220, 0, 146.83, 0, 220, 0, 164.81, 0, 220, 0], chord: [293.66, 369.99, 440] }
+      },
+      ensureCtx() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      },
+      playTone(freq, dur, type, mult = 1) {
+        if (!this.ctx || !this.enabled || this.volume <= 0 || !freq) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        const base = (type === "sawtooth" || type === "square") ? 0.08 : 0.2;
+        const peak = Math.min(0.22, this.volume * base * mult);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      },
+      getCfg() { return this.theme === "auto" ? (this.patterns[this.mood] || this.patterns.flat) : (this.patterns[this.theme] || this.patterns.flat); },
+      updateLabel() { document.getElementById("bgmMoodLabel").textContent = "BGM: " + this.getCfg().label; },
+      startLoop() {
+        this.stopLoop();
+        if (!this.enabled) return;
+        this.updateLabel();
+        const tick = () => {
+          if (!this.enabled) return;
+          const cfg = this.getCfg();
+          const idx = this.step % cfg.melody.length;
+          const sec = (cfg.tempoMs / 1000) * 0.9;
+          if (cfg.melody[idx]) this.playTone(cfg.melody[idx], sec, cfg.melodyType, 1.0);
+          if (cfg.bass[idx]) this.playTone(cfg.bass[idx], sec * 1.4, cfg.bassType, 0.8);
+          if (idx % 4 === 0 && cfg.chord.length) cfg.chord.forEach(f => this.playTone(f, sec * 3.5, "sine", 0.25));
+          this.step++;
+          this.timerId = setTimeout(tick, cfg.tempoMs);
+        };
+        tick();
+      },
+      stopLoop() { if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; } },
+      setEnabled(on) { this.enabled = on; if (on) { this.ensureCtx(); this.step = 0; this.startLoop(); } else this.stopLoop(); },
+      setTheme(t) { this.theme = t; this.step = 0; this.updateLabel(); },
+      setMood(m) { this.mood = m; if (this.theme === "auto") this.updateLabel(); },
+      sfx(isUp) {
+        if (!this.enabled) return;
+        this.ensureCtx();
+        this.playTone(isUp ? 880 : 300, 0.15, "triangle", 1.1);
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+    const fmt = n => Math.round(n).toLocaleString("ko-KR") + UNIT;
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function saveState() {
+      stateRef.set(state).catch(err => showToast("저장 오류: " + err.message));
+    }
+
+    // 실시간 연결 상태 및 데이터 수신
+    db.ref(".info/connected").on("value", snap => {
+      const badge = $("syncBadge");
+      if (snap.val() === true) {
+        badge.textContent = "🟢 실시간 연결됨";
+        badge.className = "sync-badge online";
+      } else {
+        badge.textContent = "🔴 연결 끊김";
+        badge.className = "sync-badge offline";
+      }
+    });
+
+    stateRef.on("value", snap => {
+      const data = snap.val();
+      if (!data) {
+        state = createInitialState();
+        stateRef.set(state);
+      } else {
+        state = data;
+      }
+      if (!state.students[currentStudentId]) {
+        currentStudentId = Object.keys(state.students)[0];
+      }
+      renderAll();
+    });
+
+    function getStudentAssets(st) {
+      let stockVal = 0;
+      let costSum = 0;
+      const holdings = st.holdings || {};
+      Object.entries(holdings).forEach(([sid, h]) => {
+        if (h && h.qty > 0 && state.stocks[sid]) {
+          stockVal += state.stocks[sid].price * h.qty;
+          costSum += h.avgPrice * h.qty;
+        }
+      });
+      const net = st.cash + stockVal - (st.loan || 0);
+      const ret = st.initialCash > 0 ? ((net - st.initialCash) / st.initialCash) * 100 : 0;
+      return { stockVal, net, ret, unrealized: stockVal - costSum };
+    }
+
+    function renderAll() {
+      const st = state.students[currentStudentId];
+      if (!st) return;
+
+      $("roundBadge").textContent = `${state.round}라운드 / ${MAX_ROUNDS}라운드`;
+      $("newsRoundTag").textContent = `${state.news.round}라운드 속보`;
+      $("newsHeadline").textContent = state.news.headline;
+      $("newsDetail").textContent = state.news.detail;
+
+      // 학생 선택 드롭다운
+      const sel = $("studentSelect");
+      sel.innerHTML = "";
+      Object.values(state.students).forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = s.name;
+        if (s.id === currentStudentId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      $("seedStudentLabel").textContent = `${st.name} · 초기 자금: ${fmt(st.initialCash)}`;
+      $("studentNameInput").value = st.name;
+
+      // 자산 요약
+      const a = getStudentAssets(st);
+      $("netAssets").textContent = fmt(a.net);
+      const diff = a.net - st.initialCash;
+      $("totalReturn").textContent = `수익률 ${a.ret >= 0 ? "+" : ""}${a.ret.toFixed(2)}% (${diff >= 0 ? "+" : ""}${fmt(diff)})`;
+      $("totalReturn").className = "stat-sub " + (diff >= 0 ? "up" : "down");
+      $("cashBalance").textContent = fmt(st.cash);
+      $("stockValue").textContent = fmt(a.stockVal);
+      $("unrealizedPnl").textContent = `평가손익 ${a.unrealized >= 0 ? "+" : ""}${fmt(a.unrealized)}`;
+      $("unrealizedPnl").className = "stat-sub " + (a.unrealized >= 0 ? "up" : "down");
+      $("loanBalance").textContent = fmt(st.loan || 0);
+      $("panelLoanAmount").textContent = fmt(st.loan || 0);
+      $("panelAvailLoan").textContent = fmt(Math.max(0, MAX_LOAN - (st.loan || 0)));
+
+      // 종목 테이블 & 시장 평균 등락률로 BGM 분위기 결정
+      let sumPct = 0, cnt = 0;
+      const tbody = $("stockTableBody");
+      tbody.innerHTML = "";
+      INITIAL_STOCKS.forEach(meta => {
+        const s = state.stocks[meta.id];
+        if (!s) return;
+        const pct = s.prevPrice > 0 ? ((s.price - s.prevPrice) / s.prevPrice) * 100 : 0;
+        sumPct += pct; cnt++;
+        const h = (st.holdings && st.holdings[s.id]) || { qty: 0, avgPrice: 0 };
+        const pnl = h.qty > 0 ? (s.price - h.avgPrice) * h.qty : 0;
+
+        const tr = document.createElement("tr");
+        tr.className = "stock-row" + (s.id === selectedStockId ? " selected" : "");
+        tr.innerHTML = `
+          <td><strong>${s.name}</strong><div style="font-size:0.75rem;color:var(--muted)">${s.sector}</div></td>
+          <td><strong>${fmt(s.price)}</strong></td>
+          <td><span class="badge-change ${pct >= 0 ? "badge-up" : "badge-down"}">${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%</span></td>
+          <td>${h.qty}주</td>
+          <td class="${pnl >= 0 ? "up" : "down"}">${h.qty > 0 ? (pnl >= 0 ? "+" : "") + fmt(pnl) : "-"}</td>
+        `;
+        tr.onclick = () => { selectedStockId = s.id; renderAll(); };
+        tbody.appendChild(tr);
+      });
+
+      const avgPct = cnt > 0 ? sumPct / cnt : 0;
+      bgmEngine.setMood(avgPct > 0.8 ? "up" : avgPct < -0.8 ? "down" : "flat");
+
+      // 리더보드
+      const ranked = Object.values(state.students).map(s => ({ ...s, ...getStudentAssets(s) })).sort((x, y) => y.net - x.net);
+      const lb = $("leaderboardBody");
+      lb.innerHTML = "";
+      ranked.forEach((s, i) => {
+        const tr = document.createElement("tr");
+        const rc = i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+        tr.innerHTML = `
+          <td><span class="rank-badge ${rc}">${i + 1}</span></td>
+          <td><strong>${s.name}</strong></td>
+          <td>${fmt(s.net)}</td>
+          <td class="${s.ret >= 0 ? "up" : "down"}"><strong>${s.ret >= 0 ? "+" : ""}${s.ret.toFixed(2)}%</strong></td>
+          <td>${fmt(s.initialCash)}</td>
+        `;
+        lb.appendChild(tr);
+      });
+
+      // 선택 종목 상세 & 차트
+      const selStock = state.stocks[selectedStockId];
+      if (selStock) {
+        $("detailTitle").textContent = `${selStock.name} (${selStock.sector})`;
+        $("detailPrice").textContent = fmt(selStock.price);
+        $("detailDesc").textContent = selStock.desc;
+        renderChart(selStock.history || [selStock.price]);
+        updateTradePreview();
+      }
+
+      // 거래 내역
+      const logBox = $("tradeLogList");
+      const logs = st.logs || [];
+      if (!logs.length) {
+        logBox.innerHTML = `<div class="empty-msg">아직 체결된 거래가 없습니다.</div>`;
+      } else {
+        logBox.innerHTML = logs.slice(0, 20).map(l => `
+          <div class="log-item">
+            <span><strong>[${l.round}R]</strong> ${l.text}</span>
+            <span class="${l.type === 'buy' ? 'up' : l.type === 'sell' ? 'down' : 'warn-text'}"><strong>${l.amount}</strong></span>
+          </div>
+        `).join("");
+      }
+
+      // 교사 수급 설명
+      $("flowStrengthDesc").textContent = `현재: 1주 매수 시 +${state.flowStrengthPct}% 상승, 1주 매도 시 -${state.flowStrengthPct}% 하락 (주문당 최대 ±15%)`;
+    }
+
+    function renderChart(hist) {
+      const svg = $("priceChart");
+      const w = 440, h = 140, pad = 18;
+      if (!hist.length) return;
+      const min = Math.min(...hist) * 0.95;
+      const max = Math.max(...hist) * 1.05 || 100;
+      const pts = hist.map((v, i) => {
+        const x = hist.length === 1 ? w / 2 : pad + (i / (hist.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `<polyline fill="none" stroke="#2563eb" stroke-width="3" points="${pts}" />` +
+        hist.map((v, i) => {
+          const x = hist.length === 1 ? w / 2 : pad + (i / (hist.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#1d4ed8" />`;
+        }).join("");
+    }
+
+    function updateTradePreview() {
+      const s = state.stocks[selectedStockId];
+      const qty = Math.max(1, parseInt($("qtyInput").value, 10) || 1);
+      if (!s) return;
+      const amt = s.price * qty;
+      $("estTradeAmount").textContent = fmt(amt);
+      $("estBuyTotal").textContent = fmt(Math.round(amt * (1 + BUY_FEE_RATE)));
+      $("estSellNet").textContent = fmt(Math.round(amt * (1 - SELL_FEE_RATE - SELL_TAX_RATE)));
+    }
+
+    // 이벤트 연결
+    $("studentSelect").onchange = e => {
+      currentStudentId = e.target.value;
+      localStorage.setItem("myStockStudentId", currentStudentId);
+      renderAll();
+    };
+
+    $("saveNameBtn").onclick = () => {
+      const name = $("studentNameInput").value.trim();
+      if (!name) return;
+      state.students[currentStudentId].name = name;
+      saveState();
+      showToast("이름이 저장되었습니다.");
+    };
+
+    $("renameStudentBtn").onclick = () => {
+      const next = prompt("새 학생 이름을 입력하세요:", state.students[currentStudentId].name);
+      if (next && next.trim()) {
+        state.students[currentStudentId].name = next.trim();
+        saveState();
+      }
+    };
+
+    $("addStudentBtn").onclick = () => {
+      const name = prompt("추가할 학생 이름을 입력하세요:", `${Object.keys(state.students).length + 1}번 학생`);
+      if (!name || !name.trim()) return;
+      const id = "s" + Date.now();
+      state.students[id] = { id, name: name.trim(), initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [] };
+      currentStudentId = id;
+      localStorage.setItem("myStockStudentId", id);
+      saveState();
+      showToast(`${name.trim()} 학생이 추가되었습니다.`);
+    };
+
+    $("seedPresetSelect").onchange = e => {
+      $("seedCustomInput").style.display = e.target.value === "custom" ? "inline-block" : "none";
+    };
+
+    $("applySeedBtn").onclick = () => {
+      const val = $("seedPresetSelect").value === "custom" ? parseInt($("seedCustomInput").value, 10) : parseInt($("seedPresetSelect").value, 10);
+      if (!val || val < 100) return;
+      const st = state.students[currentStudentId];
+      st.initialCash = val; st.cash = val; st.loan = 0; st.holdings = {}; st.logs = [];
+      saveState();
+      showToast(`초기 자금이 ${fmt(val)}로 적용되었습니다.`);
+    };
+
+    $("qtyInput").oninput = updateTradePreview;
+    document.querySelectorAll(".quick-qty button[data-qty]").forEach(b => {
+      b.onclick = () => { $("qtyInput").value = b.dataset.qty; updateTradePreview(); };
+    });
+
+    $("maxBuyBtn").onclick = () => {
+      const s = state.stocks[selectedStockId];
+      const st = state.students[currentStudentId];
+      const unitCost = s.price * (1 + BUY_FEE_RATE);
+      $("qtyInput").value = Math.max(1, Math.floor(st.cash / unitCost));
+      updateTradePreview();
+    };
+
+    $("buyBtn").onclick = () => {
+      const s = state.stocks[selectedStockId];
+      const st = state.students[currentStudentId];
+      const qty = Math.max(1, parseInt($("qtyInput").value, 10) || 1);
+      const total = Math.round(s.price * qty * (1 + BUY_FEE_RATE));
+      if (st.cash < total) return showToast("현금이 부족합니다!");
+
+      st.cash -= total;
+      if (!st.holdings) st.holdings = {};
+      const prev = st.holdings[s.id] || { qty: 0, avgPrice: 0 };
+      const newQty = prev.qty + qty;
+      const newAvg = ((prev.qty * prev.avgPrice) + (qty * s.price)) / newQty;
+      st.holdings[s.id] = { qty: newQty, avgPrice: Math.round(newAvg) };
+
+      // 수급 주가 반영
+      const bump = Math.min(0.15, (state.flowStrengthPct / 100) * qty);
+      if (bump > 0) {
+        s.prevPrice = s.price;
+        s.price = Math.max(MIN_STOCK_PRICE, Math.round(s.price * (1 + bump)));
+        if (!s.history) s.history = [];
+        s.history.push(s.price);
+        if (s.history.length > 20) s.history.shift();
+      }
+
+      if (!st.logs) st.logs = [];
+      st.logs.unshift({ round: state.round, type: "buy", text: `${s.name} ${qty}주 매수`, amount: `-${fmt(total)}` });
+      bgmEngine.sfx(true);
+      saveState();
+      showToast(`${s.name} ${qty}주 매수 완료!`);
+    };
+
+    $("sellBtn").onclick = () => {
+      const s = state.stocks[selectedStockId];
+      const st = state.students[currentStudentId];
+      const qty = Math.max(1, parseInt($("qtyInput").value, 10) || 1);
+      const h = (st.holdings && st.holdings[s.id]) || { qty: 0, avgPrice: 0 };
+      if (h.qty < qty) return showToast("보유 수량이 부족합니다!");
+
+      const net = Math.round(s.price * qty * (1 - SELL_FEE_RATE - SELL_TAX_RATE));
+      st.cash += net;
+      h.qty -= qty;
+      if (h.qty <= 0) delete st.holdings[s.id]; else st.holdings[s.id] = h;
+
+      const drop = Math.min(0.15, (state.flowStrengthPct / 100) * qty);
+      if (drop > 0) {
+        s.prevPrice = s.price;
+        s.price = Math.max(MIN_STOCK_PRICE, Math.round(s.price * (1 - drop)));
+        if (!s.history) s.history = [];
+        s.history.push(s.price);
+        if (s.history.length > 20) s.history.shift();
+      }
+
+      if (!st.logs) st.logs = [];
+      st.logs.unshift({ round: state.round, type: "sell", text: `${s.name} ${qty}주 매도`, amount: `+${fmt(net)}` });
+      bgmEngine.sfx(false);
+      saveState();
+      showToast(`${s.name} ${qty}주 매도 완료!`);
+    };
+
+    $("borrowBtn").onclick = () => {
+      const amt = Math.max(0, parseInt($("loanAmountInput").value, 10) || 0);
+      const st = state.students[currentStudentId];
+      if (!amt || (st.loan || 0) + amt > MAX_LOAN) return showToast(`최대 대출 한도(${fmt(MAX_LOAN)})를 초과했습니다.`);
+      st.loan = (st.loan || 0) + amt;
+      st.cash += amt;
+      if (!st.logs) st.logs = [];
+      st.logs.unshift({ round: state.round, type: "loan", text: "교실 대출 실행", amount: `+${fmt(amt)}` });
+      saveState();
+    };
+
+    $("repayBtn").onclick = () => {
+      const amt = Math.max(0, parseInt($("loanAmountInput").value, 10) || 0);
+      const st = state.students[currentStudentId];
+      const repay = Math.min(amt, st.loan || 0, st.cash);
+      if (!repay) return showToast("상환할 대출이나 현금이 부족합니다.");
+      st.loan -= repay;
+      st.cash -= repay;
+      if (!st.logs) st.logs = [];
+      st.logs.unshift({ round: state.round, type: "loan", text: "대출 상환", amount: `-${fmt(repay)}` });
+      saveState();
+    };
+
+    function advanceRound(customNews = null) {
+      if (state.round >= MAX_ROUNDS) return showToast("마지막 라운드입니다!");
+      const ev = customNews || NEWS_EVENTS[(state.round - 1) % NEWS_EVENTS.length];
+      state.round += 1;
+      state.news = { round: state.round, headline: ev.headline, detail: ev.detail };
+
+      INITIAL_STOCKS.forEach(meta => {
+        const s = state.stocks[meta.id];
+        const imp = (ev.impacts && ev.impacts[meta.id]) || 0;
+        const noise = (Math.random() - 0.5) * 0.04;
+        s.prevPrice = s.price;
+        s.price = Math.max(MIN_STOCK_PRICE, Math.round(s.price * (1 + imp + noise)));
+        if (!s.history) s.history = [];
+        s.history.push(s.price);
+        if (s.history.length > 20) s.history.shift();
+      });
+
+      Object.values(state.students).forEach(st => {
+        if (st.loan > 0) {
+          const interest = Math.round(st.loan * LOAN_INTEREST_RATE);
+          st.loan += interest;
+          if (!st.logs) st.logs = [];
+          st.logs.unshift({ round: state.round, type: "loan", text: "대출 이자(5%) 부과", amount: `+${fmt(interest)}` });
+        }
+      });
+
+      saveState();
+      showToast(`${state.round}라운드가 시작되었습니다!`);
+    }
+
+    $("nextRoundBtn").onclick = () => advanceRound();
+    $("resetBtn").onclick = () => {
+      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요?")) return;
+      state = createInitialState();
+      saveState();
+      showToast("게임이 초기화되었습니다.");
+    };
+
+    // BGM 컨트롤
+    $("bgmToggleBtn").onclick = () => {
+      const next = !bgmEngine.enabled;
+      bgmEngine.setEnabled(next);
+      $("bgmToggleBtn").textContent = next ? "끄기" : "켜기";
+    };
+    $("bgmVolume").oninput = e => { bgmEngine.volume = parseFloat(e.target.value); };
+    $("bgmThemeSelect").onchange = e => { bgmEngine.setTheme(e.target.value); };
+
+    // 교사 패널 & 비밀번호
+    const impBox = $("customImpactsContainer");
+    INITIAL_STOCKS.forEach(s => {
+      const d = document.createElement("div");
+      d.className = "impact-box";
+      d.innerHTML = `<label>${s.name}</label><input type="number" step="1" value="0" data-stock-id="${s.id}" style="width:100%;padding:4px 6px;" />`;
+      impBox.appendChild(d);
+    });
+
+    $("toggleTeacherBtn").onclick = () => {
+      if (teacherUnlocked) {
+        $("teacherPanel").classList.toggle("open");
+      } else {
+        $("pwInput").value = "";
+        $("pwModal").classList.add("open");
+        $("pwInput").focus();
+      }
+    };
+    $("closePwModalBtn").onclick = $("cancelPwBtn").onclick = () => $("pwModal").classList.remove("open");
+    $("submitPwBtn").onclick = () => {
+      if ($("pwInput").value === (state.teacherPw || "1234")) {
+        teacherUnlocked = true;
+        $("pwModal").classList.remove("open");
+        $("teacherPanel").classList.add("open");
+        $("toggleTeacherBtn").textContent = "교사 설정 / 뉴스 🔓";
+      } else {
+        showToast("비밀번호가 틀렸습니다.");
+      }
+    };
+    $("lockTeacherBtn").onclick = () => {
+      teacherUnlocked = false;
+      $("teacherPanel").classList.remove("open");
+      $("toggleTeacherBtn").textContent = "교사 설정 / 뉴스 🔒";
+    };
+    $("changeTeacherPwBtn").onclick = () => {
+      const np = $("newTeacherPwInput").value.trim();
+      if (np.length < 4) return showToast("비밀번호는 4자리 이상 입력하세요.");
+      state.teacherPw = np;
+      $("newTeacherPwInput").value = "";
+      saveState();
+      showToast("교사 비밀번호가 변경되었습니다.");
+    };
+    $("flowStrengthPreset").onchange = e => {
+      if (e.target.value === "custom") {
+        $("flowStrengthCustom").style.display = "inline-block";
+      } else {
+        $("flowStrengthCustom").style.display = "none";
+        state.flowStrengthPct = parseFloat(e.target.value);
+        saveState();
+      }
+    };
+    $("flowStrengthCustom").onchange = e => {
+      state.flowStrengthPct = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+    };
+    $("fillSampleNewsBtn").onclick = () => {
+      const ev = NEWS_EVENTS[Math.floor(Math.random() * NEWS_EVENTS.length)];
+      $("customHeadline").value = ev.headline;
+      $("customDetail").value = ev.detail;
+      impBox.querySelectorAll("input").forEach(inp => {
+        inp.value = Math.round(((ev.impacts[inp.dataset.stockId] || 0) * 100));
+      });
+    };
+    $("applyCustomNewsBtn").onclick = () => {
+      const impacts = {};
+      impBox.querySelectorAll("input").forEach(inp => {
+        impacts[inp.dataset.stockId] = (parseFloat(inp.value) || 0) / 100;
+      });
+      advanceRound({
+        headline: $("customHeadline").value.trim() || "교사 특별 속보!",
+        detail: $("customDetail").value.trim() || "선생님이 발표한 시장 뉴스가 반영되었습니다.",
+        impacts
+      });
+    };
+  </script>
+</body>
+</html>
