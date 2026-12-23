@@ -146,6 +146,7 @@
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-danger:hover:not(:disabled) { background: #b91c1c; }
     .btn-warn { background: var(--warn); color: #fff; }
+    .btn-warn:hover:not(:disabled) { filter: brightness(0.95); }
     .btn-buy { background: var(--up); color: #fff; flex: 1; }
     .btn-sell { background: var(--down); color: #fff; flex: 1; }
 
@@ -164,16 +165,23 @@
     .seed-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
     .seed-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-    /* 주요 뉴스 5개 섹션 */
+    /* 주요 뉴스 5개 섹션 (등락률 숨김 + 유료 찌라시) */
     .news-banner { background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); border: 1px solid #bfdbfe; }
-    .news-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .news-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
     .news-tag { display: inline-block; background: var(--primary); color: #fff; font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 6px; }
     .news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .news-item-card { background: #fff; border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
-    .news-item-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 800; }
-    .news-stock-chip { background: #eff6ff; color: #1d4ed8; padding: 2px 7px; border-radius: 999px; }
+    .news-item-card { background: #fff; border: 1px solid #dbeafe; border-radius: 10px; padding: 11px 12px; display: grid; gap: 6px; align-content: start; }
+    .news-item-card.locked {
+      background: #fffbeb;
+      border: 1.5px dashed #f59e0b;
+    }
+    .news-item-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; font-weight: 800; }
+    .news-stock-chip { background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 999px; }
+    .news-free-chip { background: #dcfce7; color: #166534; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; }
+    .news-paid-chip { background: #fef3c7; color: #b45309; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; }
     .news-item-title { font-size: 0.88rem; font-weight: 800; color: var(--text); }
     .news-item-detail { font-size: 0.78rem; color: var(--muted); }
+    .news-locked-text { font-size: 0.8rem; color: #92400e; background: #fef3c7; padding: 8px; border-radius: 8px; text-align: center; font-weight: 700; }
 
     /* 교사 패널 */
     .teacher-panel { display: none; border: 2px solid #99f6e4; background: #f0fdfa; }
@@ -315,7 +323,7 @@
       <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
         <div>
           <strong style="font-size: 1rem; color: #0f766e;">교사용 제어 패널 (인증 완료)</strong>
-          <div style="font-size: 0.84rem; color: var(--muted);">다음 라운드, 총 라운드 수(5라운드 단위), 초기화, 뉴스 입력은 교사만 조작할 수 있습니다. (기본 비번: 1234)</div>
+          <div style="font-size: 0.84rem; color: var(--muted);">다음 라운드, 총 라운드 수(5라운드 단위), 찌라시 가격, 초기화, 뉴스 입력은 교사만 조작할 수 있습니다. (기본 비번: 1234)</div>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
           <input type="password" id="newTeacherPwInput" placeholder="새 비밀번호" style="width: 115px; padding: 7px 10px;" />
@@ -342,6 +350,23 @@
           <button type="button" class="btn-primary" id="nextRoundBtn">다음 라운드 진행 ▶</button>
           <button type="button" class="btn-teacher" id="finishRaceBtn" disabled title="마지막 라운드에서 활성화됩니다">🏆 최종 결과 공개</button>
           <button type="button" class="btn-danger" id="resetBtn">전체 초기화</button>
+        </div>
+      </div>
+
+      <!-- 찌라시(유료 정보) 가격 설정 -->
+      <div class="flow-control-bar">
+        <div>
+          <strong style="font-size: 0.9rem; color: #0f766e;">🔒 유료 정보(찌라시) 열람 비용 설정</strong>
+          <div style="font-size: 0.8rem; color: var(--muted);" id="newsPriceDesc">현재: 5개 중 2개 무료 공개, 3개는 100북을 내고 개별 구매</div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <select id="newsPriceSelect">
+            <option value="0">0북 (5개 모두 무료 공개)</option>
+            <option value="50">50북 (저렴)</option>
+            <option value="100" selected>100북 (보통)</option>
+            <option value="200">200북 (비쌈)</option>
+            <option value="300">300북 (고급 정보)</option>
+          </select>
         </div>
       </div>
 
@@ -374,7 +399,7 @@
           <textarea id="customDetail" rows="3" placeholder="시장 상황 설명을 입력하세요."></textarea>
         </div>
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.86rem; margin-bottom: 6px;">20종목 예상 등락률 (%)</label>
+          <label style="display: block; font-weight: 700; font-size: 0.86rem; margin-bottom: 6px;">20종목 실제 등락률 (%) — 학생 화면에는 숨겨집니다</label>
           <div class="impact-inputs" id="customImpactsContainer"></div>
         </div>
       </div>
@@ -389,7 +414,7 @@
       <div class="card">
         <div class="stat-label">보유 현금</div>
         <div class="stat-value" id="cashBalance">4,000북</div>
-        <div class="stat-sub" style="color: var(--muted);">주문·상환 가능</div>
+        <div class="stat-sub" style="color: var(--muted);">주문·상환·정보구매 가능</div>
       </div>
       <div class="card">
         <div class="stat-label">주식 평가 금액</div>
@@ -403,11 +428,14 @@
       </div>
     </section>
 
-    <!-- 주요 뉴스 5개 섹션 -->
+    <!-- 주요 뉴스 5개 섹션 (등락률 비공개 + 유료 찌라시 구매) -->
     <section class="card news-banner">
       <div class="news-header">
-        <span class="news-tag" id="newsRoundTag">1라운드 주요 뉴스</span>
-        <strong style="font-size: 0.96rem;">이번 라운드 5개 종목 주요 뉴스</strong>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="news-tag" id="newsRoundTag">1라운드 주요 뉴스</span>
+          <strong style="font-size: 0.96rem;">이번 라운드 5개 종목 뉴스 (등락률 비공개)</strong>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--muted); font-weight: 700;" id="newsHeaderHint">🔒 잠긴 정보(찌라시)는 현금으로 구매해 열람할 수 있습니다.</span>
       </div>
       <div class="news-grid" id="newsGrid"></div>
     </section>
@@ -566,9 +594,9 @@
     const BUY_FEE_RATE = 0.005;
     const SELL_FEE_RATE = 0.005;
     const SELL_TAX_RATE = 0.01;
-    const MIN_STOCK_PRICE = 50; // 하향된 시작 가격에 맞춰 최소 주가도 50북으로 조정
+    const MIN_STOCK_PRICE = 50;
 
-    // 기존 가격 대비 약 30~50% 수준으로 조정된 시작 가격
+    // 30~50% 수준으로 조정된 시작 가격
     const INITIAL_STOCKS = [
       { id: "samsong", name: "삼송전자", sector: "반도체·가전", price: 480, desc: "스마트폰·TV·반도체를 생산하는 대표 전자·IT 기업입니다." },
       { id: "hynixmem", name: "하이닉스메모리", sector: "메모리반도체", price: 580, desc: "고대역폭 메모리(HBM)와 서버용 반도체를 공급하는 기업입니다." },
@@ -617,14 +645,15 @@
 
     function pickFiveNews() {
       const shuffled = [...STOCK_NEWS_POOL].sort(() => Math.random() - 0.5);
-      return shuffled.slice(0, 5).map(n => {
+      return shuffled.slice(0, 5).map((n, idx) => {
         const meta = INITIAL_STOCKS.find(s => s.id === n.stockId);
         return {
           stockId: n.stockId,
           stockName: meta ? meta.name : n.stockId,
           pct: n.pct,
           title: n.title,
-          detail: n.detail
+          detail: n.detail,
+          isPaid: idx >= 2 // 0, 1번은 무료 공개 / 2, 3, 4번은 유료(찌라시)
         };
       });
     }
@@ -637,7 +666,7 @@
       const students = {};
       ["1번 학생", "2번 학생", "3번 학생", "4번 학생", "5번 학생"].forEach((name, idx) => {
         const id = "s" + (idx + 1);
-        students[id] = { id, name, initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [] };
+        students[id] = { id, name, initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [], unlockedNews: {} };
       });
       return {
         round: 1,
@@ -645,6 +674,7 @@
         raceEnded: false,
         teacherPw: "1234",
         flowStrengthPct: 1.0,
+        newsPrice: 100,
         newsItems: pickFiveNews(),
         stocks,
         students
@@ -702,6 +732,11 @@
         this.ensureCtx();
         this.playTone(659.25, 0.1, "sine", 1.1, true, 0);
         this.playTone(493.88, 0.16, "triangle", 1.1, true, 0.09);
+      },
+      sfxUnlock() {
+        this.ensureCtx();
+        this.playTone(440, 0.08, "sine", 1.0, true, 0);
+        this.playTone(659.25, 0.12, "triangle", 1.2, true, 0.07);
       },
       sfxFanfare() {
         this.ensureCtx();
@@ -768,6 +803,7 @@
       } else {
         state = data;
         if (!state.maxRounds) state.maxRounds = 10;
+        if (typeof state.newsPrice !== "number") state.newsPrice = 100;
         if (!state.newsItems || !state.newsItems.length) state.newsItems = pickFiveNews();
       }
       if (!state.students[currentStudentId]) {
@@ -775,7 +811,6 @@
       }
       renderAll();
 
-      // 모든 라운드 종료 시 자동으로 결과 공개 모달 오픈
       if (state.raceEnded && !lastShownResultRound) {
         openResultModal();
         bgmEngine.sfxFanfare();
@@ -819,21 +854,53 @@
       $("resultModal").classList.add("open");
     }
 
+    function buyNewsInfo(idx) {
+      if (state.raceEnded) return showToast("레이스가 종료되어 정보를 구매할 수 없습니다.");
+      const st = state.students[currentStudentId];
+      const item = (state.newsItems || [])[idx];
+      if (!st || !item) return;
+
+      const price = typeof state.newsPrice === "number" ? state.newsPrice : 100;
+      if (st.cash < price) return showToast(`현금이 부족합니다! (${fmt(price)} 필요)`);
+
+      st.cash -= price;
+      if (!st.unlockedNews) st.unlockedNews = {};
+      const key = `${state.round}_${idx}`;
+      st.unlockedNews[key] = true;
+
+      if (!st.logs) st.logs = [];
+      st.logs.unshift({
+        round: state.round,
+        type: "loan",
+        text: `${item.stockName} 유료 정보(찌라시) 구매`,
+        amount: `-${fmt(price)}`
+      });
+      bgmEngine.sfxUnlock();
+      saveState();
+      showToast(`🔓 ${item.stockName} 정보를 확인했습니다!`);
+    }
+
     function renderAll() {
       const st = state.students[currentStudentId];
       if (!st) return;
 
       const isRoundOne = state.round === 1 && !state.raceEnded;
       const isLastRoundOrEnded = state.round >= state.maxRounds || state.raceEnded;
+      const newsPrice = typeof state.newsPrice === "number" ? state.newsPrice : 100;
 
       $("roundBadge").textContent = `${state.round}라운드 / ${state.maxRounds}라운드`;
       $("maxRoundsSelect").value = String(state.maxRounds || 10);
+      $("newsPriceSelect").value = String(newsPrice);
+      $("newsPriceDesc").textContent = newsPrice === 0
+        ? "현재: 5개 뉴스 모두 무료 공개 중"
+        : `현재: 5개 중 2개 무료 공개, 3개는 ${fmt(newsPrice)}을 내고 개별 구매`;
+      $("newsHeaderHint").textContent = newsPrice === 0
+        ? "모든 주요 뉴스가 무료로 공개됩니다."
+        : `🔒 잠긴 정보(찌라시)는 ${fmt(newsPrice)}을 지불하고 열람할 수 있습니다.`;
 
-      // 최종 결과 보기 버튼은 마지막 라운드가 끝났을 때만 표시 & 활성화
       $("showResultBtn").style.display = state.raceEnded ? "inline-block" : "none";
       $("finishRaceBtn").disabled = !isLastRoundOrEnded;
 
-      // 초기 자금 설정은 1라운드에서만 가능, 2라운드부터 비활성화
       $("seedPresetSelect").disabled = !isRoundOne;
       $("seedCustomInput").disabled = !isRoundOne;
       $("applySeedBtn").disabled = !isRoundOne;
@@ -843,23 +910,43 @@
 
       $("newsRoundTag").textContent = `${state.round}라운드 주요 뉴스`;
 
-      // 주요 뉴스 5개 카드 렌더링
+      // 주요 뉴스 5개 카드 렌더링 (예상 등락률 숨김 + 유료 찌라시 잠금)
       const newsGrid = $("newsGrid");
       const items = state.newsItems || [];
-      newsGrid.innerHTML = items.map(n => {
-        const pctNum = Math.round((n.pct || 0) * 100);
-        const cls = pctNum >= 0 ? "up" : "down";
-        return `
-          <div class="news-item-card">
+      const unlockedMap = st.unlockedNews || {};
+      newsGrid.innerHTML = "";
+
+      items.forEach((n, idx) => {
+        const isPaid = (typeof n.isPaid === "boolean" ? n.isPaid : idx >= 2) && newsPrice > 0;
+        const isUnlocked = !isPaid || !!unlockedMap[`${state.round}_${idx}`] || teacherUnlocked;
+
+        const card = document.createElement("div");
+        card.className = "news-item-card" + (isUnlocked ? "" : " locked");
+
+        if (isUnlocked) {
+          card.innerHTML = `
             <div class="news-item-top">
               <span class="news-stock-chip">${n.stockName}</span>
-              <span class="${cls}">${pctNum >= 0 ? "+" : ""}${pctNum}% 예상</span>
+              <span class="${isPaid ? 'news-paid-chip' : 'news-free-chip'}">${isPaid ? '🔓 구매한 정보' : '무료 뉴스'}</span>
             </div>
             <div class="news-item-title">${n.title}</div>
             <div class="news-item-detail">${n.detail}</div>
-          </div>
-        `;
-      }).join("");
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="news-item-top">
+              <span class="news-stock-chip">🔒 관련 종목 비공개</span>
+              <span class="news-paid-chip">유료 찌라시</span>
+            </div>
+            <div class="news-locked-text">비밀 정보! 구매하면 종목과 내용이 공개됩니다.</div>
+            <button type="button" class="btn-warn" style="width:100%; padding:7px 10px; font-size:0.82rem;">
+              정보 구매 (${fmt(newsPrice)})
+            </button>
+          `;
+          card.querySelector("button").onclick = () => buyNewsInfo(idx);
+        }
+        newsGrid.appendChild(card);
+      });
 
       const sel = $("studentSelect");
       sel.innerHTML = "";
@@ -1007,7 +1094,7 @@
       const name = prompt("추가할 학생 이름을 입력하세요:", `${Object.keys(state.students).length + 1}번 학생`);
       if (!name || !name.trim()) return;
       const id = "s" + Date.now();
-      state.students[id] = { id, name: name.trim(), initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [] };
+      state.students[id] = { id, name: name.trim(), initialCash: 4000, cash: 4000, loan: 0, holdings: {}, logs: [], unlockedNews: {} };
       currentStudentId = id;
       localStorage.setItem("myStockStudentId", id);
       saveState();
@@ -1023,7 +1110,7 @@
       const val = $("seedPresetSelect").value === "custom" ? parseInt($("seedCustomInput").value, 10) : parseInt($("seedPresetSelect").value, 10);
       if (!val || val < 100) return;
       const st = state.students[currentStudentId];
-      st.initialCash = val; st.cash = val; st.loan = 0; st.holdings = {}; st.logs = [];
+      st.initialCash = val; st.cash = val; st.loan = 0; st.holdings = {}; st.logs = []; st.unlockedNews = {};
       saveState();
       showToast(`초기 자금이 ${fmt(val)}로 적용되었습니다.`);
     };
@@ -1192,12 +1279,20 @@
       showToast(`총 라운드가 ${nextMax}라운드로 설정되었습니다.`);
     };
 
+    $("newsPriceSelect").onchange = e => {
+      state.newsPrice = parseInt(e.target.value, 10) || 0;
+      saveState();
+      showToast(`유료 정보 가격이 ${fmt(state.newsPrice)}으로 변경되었습니다.`);
+    };
+
     $("resetBtn").onclick = () => {
-      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요? (새 시작 가격 적용)")) return;
+      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요?")) return;
       const keepMax = state.maxRounds || 10;
       const keepPw = state.teacherPw || "1234";
+      const keepNewsPrice = typeof state.newsPrice === "number" ? state.newsPrice : 100;
       state = createInitialState(keepMax);
       state.teacherPw = keepPw;
+      state.newsPrice = keepNewsPrice;
       lastShownResultRound = false;
       saveState();
       showToast("게임이 초기화되었습니다.");
@@ -1224,6 +1319,7 @@
     $("toggleTeacherBtn").onclick = () => {
       if (teacherUnlocked) {
         $("teacherPanel").classList.toggle("open");
+        renderAll();
       } else {
         $("pwInput").value = "";
         $("pwModal").classList.add("open");
@@ -1237,6 +1333,7 @@
         $("pwModal").classList.remove("open");
         $("teacherPanel").classList.add("open");
         $("toggleTeacherBtn").textContent = "교사 설정 / 진행 🔓";
+        renderAll();
       } else {
         showToast("비밀번호가 틀렸습니다.");
       }
@@ -1246,6 +1343,7 @@
       teacherUnlocked = false;
       $("teacherPanel").classList.remove("open");
       $("toggleTeacherBtn").textContent = "교사 설정 / 진행 🔒";
+      renderAll();
     };
     $("changeTeacherPwBtn").onclick = () => {
       const np = $("newTeacherPwInput").value.trim();
@@ -1289,7 +1387,8 @@
           stockName: "교사 특보",
           pct: impacts.samsong || 0.1,
           title: $("customHeadline").value.trim(),
-          detail: $("customDetail").value.trim() || "선생님이 발표한 특별 뉴스입니다."
+          detail: $("customDetail").value.trim() || "선생님이 발표한 특별 뉴스입니다.",
+          isPaid: false
         };
       }
       advanceRound(customList, impacts);
