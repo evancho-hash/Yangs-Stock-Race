@@ -1569,7 +1569,7 @@
       saveStudent(currentStudentId);
     };
 
-    // 교사 전용 진행 로직
+    // 교사 전용 진행 로직 (현재 라운드 뉴스 → 다음 라운드 주가에 반영)
     function advanceRound(customNewsItems = null, customImpacts = null) {
       if (state.round >= state.maxRounds) {
         state.raceEnded = true;
@@ -1579,17 +1579,16 @@
         return;
       }
 
-      const nextNews = customNewsItems || pickFiveNews(state.newsPrice || 300);
+      // 1. 주가에 반영할 등락률은 '현재 화면에 있던 뉴스(state.newsItems)' 기준으로 계산
+      const currentNews = state.newsItems || [];
       const impactMap = {};
       if (customImpacts) {
         Object.assign(impactMap, customImpacts);
       } else {
-        nextNews.forEach(n => { impactMap[n.stockId] = n.pct; });
+        currentNews.forEach(n => { impactMap[n.stockId] = n.pct; });
       }
 
-      state.round += 1;
-      state.newsItems = nextNews;
-
+      // 2. 현재 뉴스의 결과를 바탕으로 주가 변동 반영
       INITIAL_STOCKS.forEach(meta => {
         const s = state.stocks[meta.id];
         const imp = impactMap[meta.id] || 0;
@@ -1601,6 +1600,11 @@
         if (s.history.length > 20) s.history.shift();
       });
 
+      // 3. 라운드 증가 및 다음 라운드용 새 뉴스 뽑기
+      state.round += 1;
+      state.newsItems = customNewsItems || pickFiveNews(state.newsPrice || 300);
+
+      // 4. 대출 이자 부과
       Object.values(state.students).forEach(st => {
         if (st.loan > 0) {
           const interest = Math.round(st.loan * LOAN_INTEREST_RATE);
@@ -1615,7 +1619,7 @@
       }
 
       saveState();
-      showToast(state.raceEnded ? "마지막 라운드 종료! 최종 결과가 공개됩니다." : `${state.round}라운드가 시작되었습니다!`);
+      showToast(state.raceEnded ? "마지막 라운드 종료! 최종 결과가 공개됩니다." : `${state.round}라운드 시작! 이전 라운드 뉴스가 주가에 반영되었습니다.`);
     }
 
     $("nextRoundBtn").onclick = () => advanceRound();
