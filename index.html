@@ -843,13 +843,13 @@
         stocks[s.id] = { ...s, prevPrice: s.price, history: [s.price] };
       });
       const students = {};
-      ["1번 학생", "2번 학생", "3번 학생", "4번 학생", "5번 학생"].forEach((name, idx) => {
-        const id = "s" + (idx + 1);
+      for (let i = 1; i <= 25; i++) {
+        const id = "s" + i;
         students[id] = {
-          id, name, initialCash: 4000, cash: 4000, loan: 0,
+          id, name: `${i}번 학생`, initialCash: 4000, cash: 4000, loan: 0,
           holdings: {}, logs: [], unlockedNews: {}, unlockedStockHints: {}
         };
-      });
+      }
       return {
         round: 1,
         maxRounds,
