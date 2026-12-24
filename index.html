@@ -199,8 +199,8 @@
     /* 4개 힌트 버튼: 2x2 배치 */
     .hint-btn-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 2px; }
     .hint-tier-btn {
-      padding: 6px 5px;
-      font-size: 0.72rem;
+      padding: 8px 6px;
+      font-size: 0.76rem;
       border-radius: 7px;
       font-weight: 700;
       text-align: center;
@@ -1010,8 +1010,28 @@
       }, 2650);
     }
 
+    // 전체 초기화나 라운드 진행(교사 전용)일 때만 전체 덮어쓰기 사용
     function saveState() {
       stateRef.set(state).catch(err => showToast("저장 오류: " + err.message));
+    }
+
+    // 학생 개인 데이터(현금, 대출, 보유주식, 로그, 정보구매)만 안전하게 저장
+    function saveStudent(studentId) {
+      if (!state.students[studentId]) return;
+      stateRef.child(`students/${studentId}`).set(state.students[studentId])
+        .catch(err => showToast("저장 오류: " + err.message));
+    }
+
+    // 특정 종목의 가격 변동만 안전하게 저장
+    function saveStock(stockId) {
+      if (!state.stocks[stockId]) return;
+      stateRef.child(`stocks/${stockId}`).set(state.stocks[stockId])
+        .catch(err => showToast("저장 오류: " + err.message));
+    }
+
+    // 교사 설정 단일 항목만 안전하게 저장
+    function saveSetting(key, value) {
+      stateRef.child(key).set(value).catch(err => showToast("저장 오류: " + err.message));
     }
 
     db.ref(".info/connected").on("value", snap => {
@@ -1114,7 +1134,7 @@
         amount: `-${fmt(price)}`
       });
       bgmEngine.sfxUnlock();
-      saveState();
+      saveStudent(currentStudentId);
       showToast(`🔓 유료 정보를 열람했습니다! (진위 여부는 스스로 판단하세요!)`);
     }
 
@@ -1155,7 +1175,7 @@
         amount: `-${fmt(tier.price)}`
       });
       bgmEngine.sfxUnlock();
-      saveState();
+      saveStudent(currentStudentId);
       showToast(`🔍 [${tier.label}] 힌트 결과: ${shownName}`);
     }
 
@@ -1413,14 +1433,14 @@
       const name = $("studentNameInput").value.trim();
       if (!name) return;
       state.students[currentStudentId].name = name;
-      saveState();
+      saveStudent(currentStudentId);
       showToast("이름이 저장되었습니다.");
     };
     $("renameStudentBtn").onclick = () => {
       const next = prompt("새 학생 이름을 입력하세요:", state.students[currentStudentId].name);
       if (next && next.trim()) {
         state.students[currentStudentId].name = next.trim();
-        saveState();
+        saveStudent(currentStudentId);
       }
     };
     $("addStudentBtn").onclick = () => {
@@ -1433,7 +1453,7 @@
       };
       currentStudentId = id;
       localStorage.setItem("myStockStudentId", id);
-      saveState();
+      saveStudent(id);
       showToast(`${name.trim()} 학생이 추가되었습니다.`);
     };
     $("seedPresetSelect").onchange = e => {
@@ -1448,7 +1468,7 @@
       const st = state.students[currentStudentId];
       st.initialCash = val; st.cash = val; st.loan = 0; st.holdings = {}; st.logs = [];
       st.unlockedNews = {}; st.unlockedStockHints = {};
-      saveState();
+      saveStudent(currentStudentId);
       showToast(`초기 자금이 ${fmt(val)}로 적용되었습니다.`);
     };
 
@@ -1491,7 +1511,8 @@
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "buy", text: `${s.name} ${qty}주 매수`, amount: `-${fmt(total)}` });
       bgmEngine.sfxBuy();
-      saveState();
+      saveStudent(currentStudentId);
+      if (bump > 0) saveStock(s.id);
       showToast(`${s.name} ${qty}주 매수 완료!`);
     };
 
@@ -1520,7 +1541,8 @@
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "sell", text: `${s.name} ${qty}주 매도`, amount: `+${fmt(net)}` });
       bgmEngine.sfxSell();
-      saveState();
+      saveStudent(currentStudentId);
+      if (drop > 0) saveStock(s.id);
       showToast(`${s.name} ${qty}주 매도 완료!`);
     };
 
@@ -1533,7 +1555,7 @@
       st.cash += amt;
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "loan", text: "교실 대출 실행", amount: `+${fmt(amt)}` });
-      saveState();
+      saveStudent(currentStudentId);
     };
     $("repayBtn").onclick = () => {
       const amt = Math.max(0, parseInt($("loanAmountInput").value, 10) || 0);
@@ -1544,7 +1566,7 @@
       st.cash -= repay;
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "loan", text: "대출 상환", amount: `-${fmt(repay)}` });
-      saveState();
+      saveStudent(currentStudentId);
     };
 
     // 교사 전용 진행 로직
@@ -1612,8 +1634,11 @@
     $("applyMaxRoundsBtn").onclick = () => {
       const nextMax = parseInt($("maxRoundsSelect").value, 10) || 10;
       state.maxRounds = nextMax;
-      if (state.round < nextMax) state.raceEnded = false;
-      saveState();
+      saveSetting("maxRounds", nextMax);
+      if (state.round < nextMax) {
+        state.raceEnded = false;
+        saveSetting("raceEnded", false);
+      }
       showToast(`총 라운드가 ${nextMax}라운드로 설정되었습니다.`);
     };
 
@@ -1625,19 +1650,21 @@
         ? Math.max(0, parseInt($("maxLoanCustom").value, 10) || 0)
         : Math.max(0, parseInt($("maxLoanPreset").value, 10) || 0);
       state.maxLoan = val;
-      saveState();
+      saveSetting("maxLoan", val);
       showToast(`최대 대출 한도가 ${fmt(val)}으로 설정되었습니다.`);
     };
 
     $("newsPriceSelect").onchange = e => {
-      state.newsPrice = parseInt(e.target.value, 10) || 0;
-      saveState();
-      showToast(`유료 정보 가격이 ${fmt(state.newsPrice)}으로 변경되었습니다.`);
+      const val = parseInt(e.target.value, 10) || 0;
+      state.newsPrice = val;
+      saveSetting("newsPrice", val);
+      showToast(`유료 정보 가격이 ${fmt(val)}으로 변경되었습니다.`);
     };
 
     $("hintModeSelect").onchange = e => {
-      state.hintMode = e.target.value;
-      saveState();
+      const val = e.target.value;
+      state.hintMode = val;
+      saveSetting("hintMode", val);
       showToast("종목 힌트 요금 설정이 변경되었습니다.");
     };
 
@@ -1712,7 +1739,7 @@
       if (np.length < 4) return showToast("비밀번호는 4자리 이상 입력하세요.");
       state.teacherPw = np;
       $("newTeacherPwInput").value = "";
-      saveState();
+      saveSetting("teacherPw", np);
       showToast("교사 비밀번호가 변경되었습니다.");
     };
     $("flowStrengthPreset").onchange = e => {
@@ -1720,13 +1747,15 @@
         $("flowStrengthCustom").style.display = "inline-block";
       } else {
         $("flowStrengthCustom").style.display = "none";
-        state.flowStrengthPct = parseFloat(e.target.value);
-        saveState();
+        const val = parseFloat(e.target.value);
+        state.flowStrengthPct = val;
+        saveSetting("flowStrengthPct", val);
       }
     };
     $("flowStrengthCustom").onchange = e => {
-      state.flowStrengthPct = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
+      const val = Math.max(0, parseFloat(e.target.value) || 0);
+      state.flowStrengthPct = val;
+      saveSetting("flowStrengthPct", val);
     };
     $("fillSampleNewsBtn").onclick = () => {
       const items = pickFiveNews(state.newsPrice || 300);
