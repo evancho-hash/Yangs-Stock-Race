@@ -196,7 +196,7 @@
     .news-item-title { font-size: 0.88rem; font-weight: 800; color: var(--text); }
     .news-item-detail { font-size: 0.78rem; color: var(--muted); }
     .news-locked-text { font-size: 0.8rem; color: #92400e; background: #fef3c7; padding: 8px; border-radius: 8px; text-align: center; font-weight: 700; }
-    /* 4개 힌트 버튼: 2x2 배치 */
+    /* 힌트 / 유료 정보 버튼: 2열 격자 */
     .hint-btn-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 2px; }
     .hint-tier-btn {
       padding: 8px 6px;
@@ -210,6 +210,7 @@
     .hint-mid { background: #eef2ff; color: #1d4ed8; border: 1px solid #c7d2fe; }
     .hint-high { background: #faf5ff; color: #7e22ce; border: 1px solid #d8b4fe; }
     .hint-vip { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .hint-vvip { background: #fde68a; color: #78350f; border: 1px solid #f59e0b; grid-column: span 2; }
     .hint-tier-btn:hover:not(:disabled) { filter: brightness(0.95); }
 
     /* 교사 패널 */
@@ -421,7 +422,7 @@
       <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
         <div>
           <strong style="font-size: 1rem; color: #0f766e;">교사용 제어 패널 (인증 완료)</strong>
-          <div style="font-size: 0.84rem; color: var(--muted);">다음 라운드, 총 라운드 수, 대출 한도, 유료 정보 가격(거짓 확률 연동), 종목 힌트 요금제, 초기화는 교사만 조작할 수 있습니다. (기본 비번: 1234)</div>
+          <div style="font-size: 0.84rem; color: var(--muted);">다음 라운드, 총 라운드 수, 대출 한도, 유료 정보(찌라시) 요금제, 종목 힌트 요금제, 초기화는 교사만 조작할 수 있습니다. (기본 비번: 1234)</div>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
           <input type="password" id="newTeacherPwInput" placeholder="새 비밀번호" style="width: 115px; padding: 7px 10px;" />
@@ -471,20 +472,17 @@
         </div>
       </div>
 
-      <!-- 유료 정보 가격 & 거짓 정보 확률 연동 -->
+      <!-- 유료 정보(찌라시) 요금제 설정 -->
       <div class="flow-control-bar">
         <div>
-          <strong style="font-size: 0.9rem; color: #0f766e;">🔒 유료 정보(찌라시) 가격 & 거짓 정보(가짜뉴스) 확률</strong>
-          <div style="font-size: 0.8rem; color: var(--muted);" id="newsPriceDesc">현재: 보통 (300북) · 거짓 정보 확률 50%</div>
+          <strong style="font-size: 0.9rem; color: #0f766e;">🔒 유료 정보(찌라시) 구매 옵션 설정</strong>
+          <div style="font-size: 0.8rem; color: var(--muted);" id="newsPriceDesc">현재: 저렴(100북/거짓75%) · 보통(300북/거짓50%) · 고급(700북/거짓25%) · VIP(1,500북/거짓10%) · VVIP(2,500북/거짓5%)</div>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <select id="newsPriceSelect">
-            <option value="0">0북 (5개 모두 무료 · 거짓 확률 50%)</option>
-            <option value="100">100북 (저렴 · 거짓 확률 75%)</option>
-            <option value="300" selected>300북 (보통 · 거짓 확률 50%)</option>
-            <option value="700">700북 (고급 · 거짓 확률 25%)</option>
-            <option value="1500">1,500북 (VIP · 거짓 확률 10%)</option>
-            <option value="2500">2,500북 (VVIP · 거짓 확률 5%)</option>
+          <select id="newsModeSelect">
+            <option value="free">모두 무료 공개 (찌라시 5개 전부 열람)</option>
+            <option value="standard" selected>기본 요금 (100 / 300 / 700 / 1,500 / 2,500북)</option>
+            <option value="high">고급 요금 (200 / 600 / 1,400 / 3,000 / 5,000북)</option>
           </select>
         </div>
       </div>
@@ -567,7 +565,7 @@
       <div class="news-header">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span class="news-tag" id="newsRoundTag">1라운드 주요 뉴스</span>
-          <strong style="font-size: 0.96rem;">이번 라운드 5개 뉴스 (정보는 참고용일 뿐!)</strong>
+          <strong style="font-size: 0.96rem;">이번 라운드 5개 뉴스 (다음 라운드 주가에 반영!)</strong>
         </div>
         <span style="font-size: 0.8rem; color: var(--muted); font-weight: 700;" id="newsHeaderHint">100% 확실한 정보는 없습니다.</span>
       </div>
@@ -675,7 +673,7 @@
     <div class="round-banner-box">
       <span class="round-banner-icon" id="roundBannerIcon">🔔</span>
       <h2 class="round-banner-title" id="roundBannerTitle">2라운드 시작!</h2>
-      <p class="round-banner-sub" id="roundBannerSub">새로운 뉴스와 주가가 반영되었습니다!</p>
+      <p class="round-banner-sub" id="roundBannerSub">이전 라운드 뉴스와 주가가 반영되었습니다!</p>
     </div>
   </div>
 
@@ -742,7 +740,7 @@
     const SELL_TAX_RATE = 0.01;
     const MIN_STOCK_PRICE = 50;
 
-    // 30~50% 수준으로 조정된 시작 가격
+    // 20종목
     const INITIAL_STOCKS = [
       { id: "samsong", name: "삼송전자", sector: "반도체·가전", price: 480, desc: "스마트폰·TV·반도체를 생산하는 대표 전자·IT 기업입니다." },
       { id: "hynixmem", name: "하이닉스메모리", sector: "메모리반도체", price: 580, desc: "고대역폭 메모리(HBM)와 서버용 반도체를 공급하는 기업입니다." },
@@ -789,47 +787,52 @@
       { stockId: "oceanbio", pct: 0.16, title: "친환경 LNG 선박 초대형 수주 성공", detail: "향후 2년 치 일감을 추가로 확보했습니다." }
     ];
 
-    // 유료 정보(찌라시) 가격별 거짓 확률 (100% 정확한 정보는 없음!)
-    function getFakeChanceByNewsPrice(price) {
-      if (price >= 2500) return 0.05; // VVIP: 5% 거짓
-      if (price >= 1500) return 0.10; // VIP: 10% 거짓
-      if (price >= 700)  return 0.25; // 고급: 25% 거짓
-      if (price >= 300)  return 0.50; // 보통: 50% 거짓
-      if (price >= 100)  return 0.75; // 저렴: 75% 거짓
-      return 0.50;                    // 무료: 50% 거짓
+    // 유료 정보(찌라시) 5단계 요금제 (100% 진실은 없음!)
+    function getNewsTiers(mode) {
+      if (mode === "high") {
+        return {
+          low:  { label: "저렴", price: 200,  fakeChance: 0.75 },
+          mid:  { label: "보통", price: 600,  fakeChance: 0.50 },
+          high: { label: "고급", price: 1400, fakeChance: 0.25 },
+          vip:  { label: "VIP",  price: 3000, fakeChance: 0.10 },
+          vvip: { label: "VVIP", price: 5000, fakeChance: 0.05 }
+        };
+      }
+      return {
+        low:  { label: "저렴", price: 100,  fakeChance: 0.75 },
+        mid:  { label: "보통", price: 300,  fakeChance: 0.50 },
+        high: { label: "고급", price: 700,  fakeChance: 0.25 },
+        vip:  { label: "VIP",  price: 1500, fakeChance: 0.10 },
+        vvip: { label: "VVIP", price: 2500, fakeChance: 0.05 }
+      };
     }
 
     // 종목명 힌트 4단계 (100% 정확한 힌트는 없음!)
     function getHintTiers(mode) {
       if (mode === "high") {
         return {
-          low:  { label: "저렴",   price: 100,  fakeChance: 0.75 }, // 오답 75%
-          mid:  { label: "보통",   price: 300,  fakeChance: 0.50 }, // 오답 50%
-          high: { label: "고급",   price: 800,  fakeChance: 0.25 }, // 정확 75%
-          vip:  { label: "최고급", price: 1800, fakeChance: 0.10 }  // 정확 90%
+          low:  { label: "저렴",   price: 100,  fakeChance: 0.75 },
+          mid:  { label: "보통",   price: 300,  fakeChance: 0.50 },
+          high: { label: "고급",   price: 800,  fakeChance: 0.25 },
+          vip:  { label: "최고급", price: 1800, fakeChance: 0.10 }
         };
       }
       return {
-        low:  { label: "저렴",   price: 50,  fakeChance: 0.75 }, // 오답 75%
-        mid:  { label: "보통",   price: 150, fakeChance: 0.50 }, // 오답 50%
-        high: { label: "고급",   price: 400, fakeChance: 0.25 }, // 정확 75%
-        vip:  { label: "최고급", price: 900, fakeChance: 0.10 }  // 정확 90%
+        low:  { label: "저렴",   price: 50,  fakeChance: 0.75 },
+        mid:  { label: "보통",   price: 150, fakeChance: 0.50 },
+        high: { label: "고급",   price: 400, fakeChance: 0.25 },
+        vip:  { label: "최고급", price: 900, fakeChance: 0.10 }
       };
     }
 
-    function pickFiveNews(newsPrice = 300) {
-      const fakeChance = getFakeChanceByNewsPrice(newsPrice);
+    function pickFiveNews() {
       const shuffled = [...STOCK_NEWS_POOL].sort(() => Math.random() - 0.5);
       return shuffled.slice(0, 5).map((n, idx) => {
         const meta = INITIAL_STOCKS.find(s => s.id === n.stockId);
-        const isFake = Math.random() < fakeChance;
-        // 거짓 정보일 경우 실제 주가 변동(pct)을 반대로 뒤집음!
-        const actualPct = isFake ? -n.pct : n.pct;
         return {
           stockId: n.stockId,
           stockName: meta ? meta.name : n.stockId,
-          pct: actualPct,
-          isFake,
+          pct: n.pct,
           title: n.title,
           detail: n.detail,
           isPaid: idx >= 2 // 0, 1번 무료 / 2, 3, 4번 유료 찌라시
@@ -857,9 +860,9 @@
         teacherPw: "1234",
         flowStrengthPct: 1.0,
         maxLoan: 3000,
-        newsPrice: 300,
+        newsMode: "standard",
         hintMode: "standard",
-        newsItems: pickFiveNews(300),
+        newsItems: pickFiveNews(),
         stocks,
         students
       };
@@ -978,7 +981,7 @@
       $("roundBannerTitle").textContent = isFinal ? `마지막 ${roundNum}라운드!` : `${roundNum}라운드 시작!`;
       $("roundBannerSub").textContent = isFinal
         ? "최종 승부를 결정지을 마지막 거래 시간입니다!"
-        : "새로운 주요 뉴스와 주가가 실시간으로 반영되었습니다.";
+        : "이전 라운드 뉴스의 결과가 주가에 반영되었습니다.";
 
       const container = $("confettiContainer");
       container.innerHTML = "";
@@ -1054,9 +1057,9 @@
         state = data;
         if (!state.maxRounds) state.maxRounds = 10;
         if (typeof state.maxLoan !== "number") state.maxLoan = 3000;
-        if (typeof state.newsPrice !== "number") state.newsPrice = 300;
+        if (!state.newsMode) state.newsMode = "standard";
         if (!state.hintMode) state.hintMode = "standard";
-        if (!state.newsItems || !state.newsItems.length) state.newsItems = pickFiveNews(state.newsPrice);
+        if (!state.newsItems || !state.newsItems.length) state.newsItems = pickFiveNews();
       }
       if (!state.students[currentStudentId]) {
         currentStudentId = Object.keys(state.students)[0];
@@ -1113,31 +1116,52 @@
       $("resultModal").classList.add("open");
     }
 
-    function buyNewsInfo(idx) {
+    // 학생이 직접 등급(가격)을 골라 유료 정보(찌라시) 구매
+    function buyNewsInfo(idx, tierKey) {
       if (state.raceEnded) return showToast("레이스가 종료되어 정보를 구매할 수 없습니다.");
       const st = state.students[currentStudentId];
       const item = (state.newsItems || [])[idx];
       if (!st || !item) return;
 
-      const price = typeof state.newsPrice === "number" ? state.newsPrice : 300;
-      if (st.cash < price) return showToast(`현금이 부족합니다! (${fmt(price)} 필요)`);
+      const tiers = getNewsTiers(state.newsMode || "standard");
+      const tier = tiers[tierKey];
+      if (!tier) return;
+      if (st.cash < tier.price) return showToast(`현금이 부족합니다! (${fmt(tier.price)} 필요)`);
 
-      st.cash -= price;
+      st.cash -= tier.price;
+
+      // 등급에 따라 거짓(호재↔악재가 반대로 뒤집힌) 정보 노출 여부 결정
+      const isFakeShown = Math.random() < tier.fakeChance;
+      const realUp = item.pct >= 0;
+      const shownUp = isFakeShown ? !realUp : realUp;
+      const fakeHintTitle = shownUp
+        ? `[${tier.label} 첩보] 상승 호재 포착! (${item.title})`
+        : `[${tier.label} 첩보] 하락 악재 주의! (${item.title})`;
+      const fakeHintDetail = shownUp
+        ? "내부 소식통에 따르면 해당 종목에 긍정적인 흐름이 예상된다는 첩보입니다."
+        : "내부 소식통에 따르면 해당 종목에 부정적인 악재가 발생할 수 있다는 첩보입니다.";
+
       if (!st.unlockedNews) st.unlockedNews = {};
-      st.unlockedNews[`${state.round}_${idx}`] = true;
+      st.unlockedNews[`${state.round}_${idx}`] = {
+        tierLabel: tier.label,
+        title: fakeHintTitle,
+        detail: fakeHintDetail,
+        isFakeShown
+      };
 
       if (!st.logs) st.logs = [];
       st.logs.unshift({
         round: state.round,
         type: "loan",
-        text: `유료 정보(찌라시 #${idx + 1}) 구매`,
-        amount: `-${fmt(price)}`
+        text: `유료 정보(${tier.label}) 구매`,
+        amount: `-${fmt(tier.price)}`
       });
       bgmEngine.sfxUnlock();
       saveStudent(currentStudentId);
-      showToast(`🔓 유료 정보를 열람했습니다! (진위 여부는 스스로 판단하세요!)`);
+      showToast(`🔓 [${tier.label}] 찌라시를 열람했습니다! (진위는 스스로 판단하세요!)`);
     }
 
+    // 학생이 직접 등급(가격)을 골라 종목명 힌트 구매
     function buyStockHintTier(idx, tierKey) {
       if (state.raceEnded) return showToast("레이스가 종료되어 힌트를 구매할 수 없습니다.");
       const st = state.students[currentStudentId];
@@ -1152,7 +1176,6 @@
 
       st.cash -= tier.price;
 
-      // 등급에 따른 오매칭(거짓 종목) 확률 적용
       const isWrong = Math.random() < tier.fakeChance;
       let shownName = item.stockName;
       if (isWrong) {
@@ -1186,10 +1209,10 @@
       const isRoundOne = state.round === 1 && !state.raceEnded;
       const isLastRoundOrEnded = state.round >= state.maxRounds || state.raceEnded;
       const maxLoan = typeof state.maxLoan === "number" ? state.maxLoan : 3000;
-      const newsPrice = typeof state.newsPrice === "number" ? state.newsPrice : 300;
+      const newsMode = state.newsMode || "standard";
+      const newsTiers = getNewsTiers(newsMode);
       const hintMode = state.hintMode || "standard";
       const tiers = getHintTiers(hintMode);
-      const fakePct = Math.round(getFakeChanceByNewsPrice(newsPrice) * 100);
 
       $("roundBadge").textContent = `${state.round}라운드 / ${state.maxRounds}라운드`;
       $("maxRoundsSelect").value = String(state.maxRounds || 10);
@@ -1197,10 +1220,10 @@
         ? "현재: 대출 금지 상태 (0북)"
         : `현재: 학생 1인당 최대 ${fmt(maxLoan)}까지 대출 가능`;
 
-      $("newsPriceSelect").value = String(newsPrice);
-      $("newsPriceDesc").textContent = newsPrice === 0
-        ? `현재: 5개 모두 무료 공개 · 거짓 정보 확률 ${fakePct}%`
-        : `현재: ${fmt(newsPrice)} · 다음 라운드부터 거짓 정보 확률 ${fakePct}% 적용`;
+      $("newsModeSelect").value = newsMode;
+      $("newsPriceDesc").textContent = newsMode === "free"
+        ? "현재: 모든 유료 정보(찌라시)가 무료로 공개됩니다."
+        : `현재: 저렴(${newsTiers.low.price}북/거짓75%) · 보통(${newsTiers.mid.price}북/거짓50%) · 고급(${newsTiers.high.price}북/거짓25%) · VIP(${newsTiers.vip.price}북/거짓10%) · VVIP(${newsTiers.vvip.price}북/거짓5%)`;
 
       $("hintModeSelect").value = hintMode;
       $("stockHintPriceDesc").textContent = hintMode === "free"
@@ -1228,16 +1251,17 @@
 
       items.forEach((n, idx) => {
         const key = `${state.round}_${idx}`;
-        const isPaid = (typeof n.isPaid === "boolean" ? n.isPaid : idx >= 2) && newsPrice > 0;
-        const isNewsUnlocked = !isPaid || !!unlockedNewsMap[key] || teacherUnlocked;
+        const isPaid = (typeof n.isPaid === "boolean" ? n.isPaid : idx >= 2) && newsMode !== "free";
+        const savedNews = unlockedNewsMap[key];
+        const isNewsUnlocked = !isPaid || !!savedNews || teacherUnlocked;
         const hintResult = unlockedHintMap[key];
 
         const card = document.createElement("div");
         card.className = "news-item-card" + (isNewsUnlocked ? "" : " locked");
 
-        // 교사용 진위 배지 (선생님 화면에서만 표시!)
+        // 교사용 실제 방향 배지 (선생님 화면에서만 표시!)
         const teacherTruthBadge = teacherUnlocked
-          ? (n.isFake ? `<span class="teacher-fake-badge">⚠️ 거짓</span>` : `<span class="teacher-real-badge">✅ 진짜</span>`)
+          ? (n.pct >= 0 ? `<span class="teacher-real-badge">▲ 실제 상승</span>` : `<span class="teacher-fake-badge">▼ 실제 하락</span>`)
           : "";
 
         if (isNewsUnlocked) {
@@ -1260,6 +1284,9 @@
             `;
           }
 
+          const displayTitle = (!teacherUnlocked && savedNews && savedNews.title) ? savedNews.title : n.title;
+          const displayDetail = (!teacherUnlocked && savedNews && savedNews.detail) ? savedNews.detail : n.detail;
+
           card.innerHTML = `
             <div class="news-item-top">
               ${stockChipHtml}
@@ -1268,8 +1295,8 @@
                 <span class="${isPaid ? 'news-paid-chip' : 'news-free-chip'}">${isPaid ? '🔓 구매' : '무료'}</span>
               </div>
             </div>
-            <div class="news-item-title">${n.title}</div>
-            <div class="news-item-detail">${n.detail}</div>
+            <div class="news-item-title">${displayTitle}</div>
+            <div class="news-item-detail">${displayDetail}</div>
             ${hintButtonsHtml}
           `;
 
@@ -1285,11 +1312,17 @@
               <span class="news-paid-chip">유료 찌라시</span>
             </div>
             <div class="news-locked-text">비밀 정보! (100% 진실은 아닙니다)</div>
-            <button type="button" class="btn-warn" style="width:100%; padding:7px 10px; font-size:0.82rem;">
-              정보 구매 (${fmt(newsPrice)})
-            </button>
+            <div class="hint-btn-row">
+              <button type="button" class="hint-tier-btn hint-low" data-ntier="low">저렴 ${fmt(newsTiers.low.price)}</button>
+              <button type="button" class="hint-tier-btn hint-mid" data-ntier="mid">보통 ${fmt(newsTiers.mid.price)}</button>
+              <button type="button" class="hint-tier-btn hint-high" data-ntier="high">고급 ${fmt(newsTiers.high.price)}</button>
+              <button type="button" class="hint-tier-btn hint-vip" data-ntier="vip">VIP ${fmt(newsTiers.vip.price)}</button>
+              <button type="button" class="hint-tier-btn hint-vvip" data-ntier="vvip">VVIP ${fmt(newsTiers.vvip.price)}</button>
+            </div>
           `;
-          card.querySelector("button").onclick = () => buyNewsInfo(idx);
+          card.querySelectorAll("[data-ntier]").forEach(btn => {
+            btn.onclick = () => buyNewsInfo(idx, btn.dataset.ntier);
+          });
         }
         newsGrid.appendChild(card);
       });
@@ -1602,7 +1635,7 @@
 
       // 3. 라운드 증가 및 다음 라운드용 새 뉴스 뽑기
       state.round += 1;
-      state.newsItems = customNewsItems || pickFiveNews(state.newsPrice || 300);
+      state.newsItems = customNewsItems || pickFiveNews();
 
       // 4. 대출 이자 부과
       Object.values(state.students).forEach(st => {
@@ -1658,11 +1691,11 @@
       showToast(`최대 대출 한도가 ${fmt(val)}으로 설정되었습니다.`);
     };
 
-    $("newsPriceSelect").onchange = e => {
-      const val = parseInt(e.target.value, 10) || 0;
-      state.newsPrice = val;
-      saveSetting("newsPrice", val);
-      showToast(`유료 정보 가격이 ${fmt(val)}으로 변경되었습니다.`);
+    $("newsModeSelect").onchange = e => {
+      const val = e.target.value;
+      state.newsMode = val;
+      saveSetting("newsMode", val);
+      showToast("유료 정보(찌라시) 요금제 설정이 변경되었습니다.");
     };
 
     $("hintModeSelect").onchange = e => {
@@ -1673,22 +1706,22 @@
     };
 
     $("resetBtn").onclick = () => {
-      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요?")) return;
+      if (!confirm("모든 학생의 거래 내역과 라운드를 초기화할까요? (1~25번 학생 생성)")) return;
       const keepMax = state.maxRounds || 10;
       const keepPw = state.teacherPw || "1234";
       const keepMaxLoan = typeof state.maxLoan === "number" ? state.maxLoan : 3000;
-      const keepNewsPrice = typeof state.newsPrice === "number" ? state.newsPrice : 300;
+      const keepNewsMode = state.newsMode || "standard";
       const keepHintMode = state.hintMode || "standard";
       state = createInitialState(keepMax);
       state.teacherPw = keepPw;
       state.maxLoan = keepMaxLoan;
-      state.newsPrice = keepNewsPrice;
+      state.newsMode = keepNewsMode;
       state.hintMode = keepHintMode;
-      state.newsItems = pickFiveNews(keepNewsPrice);
+      state.newsItems = pickFiveNews();
       lastShownResultRound = false;
       lastSeenRound = 1;
       saveState();
-      showToast("게임이 초기화되었습니다.");
+      showToast("게임이 초기화되었습니다. (1번~25번 학생 준비 완료)");
     };
 
     // BGM 컨트롤
@@ -1762,7 +1795,7 @@
       saveSetting("flowStrengthPct", val);
     };
     $("fillSampleNewsBtn").onclick = () => {
-      const items = pickFiveNews(state.newsPrice || 300);
+      const items = pickFiveNews();
       $("customHeadline").value = items[0].title;
       $("customDetail").value = items[0].detail;
       impBox.querySelectorAll("input").forEach(inp => {
@@ -1775,13 +1808,12 @@
       impBox.querySelectorAll("input").forEach(inp => {
         impacts[inp.dataset.stockId] = (parseFloat(inp.value) || 0) / 100;
       });
-      const customList = pickFiveNews(state.newsPrice || 300);
+      const customList = pickFiveNews();
       if ($("customHeadline").value.trim()) {
         customList[0] = {
           stockId: "samsong",
           stockName: "교사 특보",
           pct: impacts.samsong || 0.1,
-          isFake: false,
           title: $("customHeadline").value.trim(),
           detail: $("customDetail").value.trim() || "선생님이 발표한 특별 뉴스입니다.",
           isPaid: false
