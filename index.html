@@ -875,6 +875,7 @@
     let lastShownResultRound = false;
     let lastSeenRound = null;
     let flashStockRows = false;
+    let lastFlashedStock = null; // { id: "samsong", dir: "up" | "down" }
 
     const bgmEngine = {
       ctx: null, timerId: null, enabled: false, volume: 0.25, mood: "flat", theme: "auto", step: 0,
@@ -1025,13 +1026,6 @@
         .catch(err => showToast("저장 오류: " + err.message));
     }
 
-    // 특정 종목의 가격 변동만 안전하게 저장
-    function saveStock(stockId) {
-      if (!state.stocks[stockId]) return;
-      stateRef.child(`stocks/${stockId}`).set(state.stocks[stockId])
-        .catch(err => showToast("저장 오류: " + err.message));
-    }
-
     // 교사 설정 단일 항목만 안전하게 저장
     function saveSetting(key, value) {
       stateRef.child(key).set(value).catch(err => showToast("저장 오류: " + err.message));
@@ -1130,7 +1124,6 @@
 
       st.cash -= tier.price;
 
-      // 등급에 따라 거짓(호재↔악재가 반대로 뒤집힌) 정보 노출 여부 결정
       const isFakeShown = Math.random() < tier.fakeChance;
       const realUp = item.pct >= 0;
       const shownUp = isFakeShown ? !realUp : realUp;
@@ -1259,7 +1252,6 @@
         const card = document.createElement("div");
         card.className = "news-item-card" + (isNewsUnlocked ? "" : " locked");
 
-        // 교사용 실제 방향 배지 (선생님 화면에서만 표시!)
         const teacherTruthBadge = teacherUnlocked
           ? (n.pct >= 0 ? `<span class="teacher-real-badge">▲ 실제 상승</span>` : `<span class="teacher-fake-badge">▼ 실제 하락</span>`)
           : "";
@@ -1370,6 +1362,8 @@
         if (flashStockRows) {
           if (pct > 0) cls += " flash-up";
           else if (pct < 0) cls += " flash-down";
+        } else if (lastFlashedStock && lastFlashedStock.id === s.id) {
+          cls += lastFlashedStock.dir === "up" ? " flash-up" : " flash-down";
         }
         tr.className = cls;
         tr.innerHTML = `
@@ -1532,21 +1526,33 @@
       const newAvg = ((prev.qty * prev.avgPrice) + (qty * s.price)) / newQty;
       st.holdings[s.id] = { qty: newQty, avgPrice: Math.round(newAvg) };
 
-      const bump = Math.min(0.15, (state.flowStrengthPct / 100) * qty);
+      const oldPrice = s.price;
+      const bump = Math.min(0.15, ((Number(state.flowStrengthPct) || 0) / 100) * qty);
       if (bump > 0) {
-        s.prevPrice = s.price;
-        s.price = Math.max(MIN_STOCK_PRICE, Math.round(s.price * (1 + bump)));
+        s.prevPrice = oldPrice;
+        s.price = Math.max(MIN_STOCK_PRICE, Math.round(oldPrice * (1 + bump)));
         if (!s.history) s.history = [];
         s.history.push(s.price);
         if (s.history.length > 20) s.history.shift();
+
+        // 해당 행 빨간색 반짝임 트리거 (1.8초 뒤 해제)
+        lastFlashedStock = { id: s.id, dir: "up" };
+        clearTimeout(lastFlashedStock._tid);
+        lastFlashedStock._tid = setTimeout(() => { lastFlashedStock = null; }, 1800);
       }
 
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "buy", text: `${s.name} ${qty}주 매수`, amount: `-${fmt(total)}` });
       bgmEngine.sfxBuy();
-      saveStudent(currentStudentId);
-      if (bump > 0) saveStock(s.id);
-      showToast(`${s.name} ${qty}주 매수 완료!`);
+
+      // 학생 데이터와 주가를 동시에 업데이트 (롤백 방지)
+      const updates = {};
+      updates[`students/${currentStudentId}`] = st;
+      if (bump > 0) updates[`stocks/${s.id}`] = s;
+      stateRef.update(updates).catch(err => showToast("저장 오류: " + err.message));
+
+      const priceMsg = bump > 0 ? ` (${fmt(oldPrice)} → ${fmt(s.price)})` : "";
+      showToast(`${s.name} ${qty}주 매수 완료!${priceMsg}`);
     };
 
     $("sellBtn").onclick = () => {
@@ -1562,21 +1568,33 @@
       h.qty -= qty;
       if (h.qty <= 0) delete st.holdings[s.id]; else st.holdings[s.id] = h;
 
-      const drop = Math.min(0.15, (state.flowStrengthPct / 100) * qty);
+      const oldPrice = s.price;
+      const drop = Math.min(0.15, ((Number(state.flowStrengthPct) || 0) / 100) * qty);
       if (drop > 0) {
-        s.prevPrice = s.price;
-        s.price = Math.max(MIN_STOCK_PRICE, Math.round(s.price * (1 - drop)));
+        s.prevPrice = oldPrice;
+        s.price = Math.max(MIN_STOCK_PRICE, Math.round(oldPrice * (1 - drop)));
         if (!s.history) s.history = [];
         s.history.push(s.price);
         if (s.history.length > 20) s.history.shift();
+
+        // 해당 행 파란색 반짝임 트리거 (1.8초 뒤 해제)
+        lastFlashedStock = { id: s.id, dir: "down" };
+        clearTimeout(lastFlashedStock._tid);
+        lastFlashedStock._tid = setTimeout(() => { lastFlashedStock = null; }, 1800);
       }
 
       if (!st.logs) st.logs = [];
       st.logs.unshift({ round: state.round, type: "sell", text: `${s.name} ${qty}주 매도`, amount: `+${fmt(net)}` });
       bgmEngine.sfxSell();
-      saveStudent(currentStudentId);
-      if (drop > 0) saveStock(s.id);
-      showToast(`${s.name} ${qty}주 매도 완료!`);
+
+      // 학생 데이터와 주가를 동시에 업데이트 (롤백 방지)
+      const updates = {};
+      updates[`students/${currentStudentId}`] = st;
+      if (drop > 0) updates[`stocks/${s.id}`] = s;
+      stateRef.update(updates).catch(err => showToast("저장 오류: " + err.message));
+
+      const priceMsg = drop > 0 ? ` (${fmt(oldPrice)} → ${fmt(s.price)})` : "";
+      showToast(`${s.name} ${qty}주 매도 완료!${priceMsg}`);
     };
 
     $("borrowBtn").onclick = () => {
@@ -1612,7 +1630,6 @@
         return;
       }
 
-      // 1. 주가에 반영할 등락률은 '현재 화면에 있던 뉴스(state.newsItems)' 기준으로 계산
       const currentNews = state.newsItems || [];
       const impactMap = {};
       if (customImpacts) {
@@ -1621,7 +1638,6 @@
         currentNews.forEach(n => { impactMap[n.stockId] = n.pct; });
       }
 
-      // 2. 현재 뉴스의 결과를 바탕으로 주가 변동 반영
       INITIAL_STOCKS.forEach(meta => {
         const s = state.stocks[meta.id];
         const imp = impactMap[meta.id] || 0;
@@ -1633,11 +1649,9 @@
         if (s.history.length > 20) s.history.shift();
       });
 
-      // 3. 라운드 증가 및 다음 라운드용 새 뉴스 뽑기
       state.round += 1;
       state.newsItems = customNewsItems || pickFiveNews();
 
-      // 4. 대출 이자 부과
       Object.values(state.students).forEach(st => {
         if (st.loan > 0) {
           const interest = Math.round(st.loan * LOAN_INTEREST_RATE);
